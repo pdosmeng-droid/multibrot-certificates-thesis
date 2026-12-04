@@ -27,7 +27,7 @@ theorem groupedLimsup {X I : Type*} [PseudoMetricSpace X] [MeasurableSpace X]
   have hs : (∑' n, μ (E n)) ≠ ⊤ :=
     ne_top_of_le_ne_top budget (ENNReal.tsum_le_tsum h)
   change μ (limsup E atTop) = 0
-  first | exact measure_limsup_atTop_eq_zero hs | exact?
+  exact measure_limsup_atTop_eq_zero hs
 
 end MultibrotR1H2LimbTube
 
