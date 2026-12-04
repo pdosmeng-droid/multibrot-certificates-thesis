@@ -163,7 +163,7 @@ This gives two identities for the logarithmic derivative $\rho'/\rho$ of the mul
 $\sum_k\gamma_k=\rho'/\rho$ and $\sum_k b_k\gamma_k=-n+2c\rho'/\rho$. These identities concern the
 multiplier's derivative and a partial-fraction expansion over \emph{orbit points}. The companion
 lemma of this thesis instead uses a partial-fraction expansion of $1/F_q$ over the \emph{centers},
-and the identity $1/F_m'(x)=T_m(x)\psi_x'(0)$ (Section~\ref{subsec:jets}).
+and the identity $1/F_m'(x)=T_m(x)\psi_x'(0)$ (Section~\ref{subsec:data}).
 Series of the type $\sum_n 1/(f^n)'(c)$ are studied by Levin in~\cite{Le02}. We have not been able
 to consult the full text of~\cite{Le02}.
 
@@ -173,10 +173,10 @@ All constants below are effective. We use the integer polynomial
   M(c,t)=\Res_z\bigl(f_c^q(z)-z,\ \partial_z f_c^q(z)-t\bigr)=\sum_{i,j}m_{ij}\,c^i t^j\in\Z[c,t],
   \qquad Q(c)=M(c,1),
 \end{equation}
-which depends only on $q$ (Section~\ref{subsec:Q}). Write $D=\deg Q$ and
+which depends only on $q$ (Section~\ref{subsec:common}). Write $D=\deg Q$ and
 $L=\sum_{i,j} j\,\lvert m_{ij}\rvert\,2^i$. For a center $x$ we write $\psi_x$ for the inverse
 multiplier map of its component, with $\psi_x(0)=x$, and $S_x^N$ for its Taylor polynomial of
-order $N$ at $0$ (Section~\ref{subsec:jets}).
+order $N$ at $0$ (Section~\ref{subsec:data}).
 
 \begin{thmA}[Path-free satellite certificate]
 Let $p\ge1$, $k\ge2$, $q=pk$. Choose rational numbers $0<d<1/2$ and $0<\sigma<1$ and an integer
@@ -198,7 +198,7 @@ More precisely, the left-hand quantity is $<3d$ if $r=z_u$ and $>5d$ otherwise.
 Constants satisfying (a)--(c) exist because $Q\not\equiv0$. Condition~(a) needs only a root
 separation for the squarefree part of $Q$. The constants depend only on $q$: not on the candidate
 $r$, and not on the angle. The test reads only finitely many Taylor coefficients at the two centers,
-and these are obtained by solving linear equations over $\QQ(x)$ (Section~\ref{subsec:jets}). Unlike
+and these are obtained by solving linear equations over $\QQ(x)$ (Section~\ref{subsec:data}). Unlike
 continuation methods, it needs no prior labelled sample of the child branch, and it does not require
 the bifurcation point to be a simple root of $Q$. The strict gap between $3d$ and $5d$ allows the
 comparison to be made rigorously with interval arithmetic. The price is that $N$, obtained through
@@ -390,7 +390,7 @@ It is not proved in this thesis and it is not formalized.
 
 Lau and Schleicher \cite{LS94} attach to each hyperbolic component an \emph{angled internal
 address}. By \cite[Thm.~3.9]{LS94}, angled internal addresses distinguish hyperbolic
-components. Their construction runs from the component (or its parameter) to the address.
+components.\label{fact:LS} Their construction runs from the component (or its parameter) to the address.
 Combined with exact arithmetic on the roots of Gleason polynomials, this makes the
 following identification problem decidable: given a marked parent center $a$, an internal
 angle $t$ and a root $r$ of $F_q$, decide whether $r=x_t$. \emph{We regard this
@@ -1263,3 +1263,330 @@ This example is a hand computation, not an experiment.
 \end{enumerate}
 
 We expect two outcomes. Experiment~(2) should simply reproduce the classical labelling, since Theorem~A is a theorem and the experiment only tests the implementation. Experiments~(1) and~(3) should show the a priori $N$ to be unusable already for very small $q$ and the local rate to be much better. Neither expectation has been verified; we report them only as expectations. A table of results belongs in the appendix once the experiments have been run.
+
+
+\section{Formalization}\label{sec:formalization}
+
+The formal counterpart of Theorem~A is a conditional equivalence. The declaration \texttt{SatelliteFiberGate.main\_skeleton} takes the endpoint characterization and the error estimates as hypotheses and proves that the finite comparison decides the label. Its conclusion in Lean is
+\begin{center}
+\verb|‖S a N ζσ - S r N σk‖ < 4 * d ↔ identity|
+\end{center}
+Here \verb|identity| is a proposition. In the application it stands for \(r=z_u\); it is not built into the type of the candidate \(r\).
+
+\subsection{From two truncation errors to a marked endpoint}
+
+Write \(\ell=\sigma\) for the left endpoint of the comparison interval. In the notation of \texttt{truncPairError}, the two truncated values and the two exact values are, respectively,
+\[
+ s=S_a^N(\zeta\sigma),\qquad t=S_r^N(\sigma^k),
+ \qquad u=\psi_a(\zeta\sigma),\qquad v=\psi_r(\sigma^k).
+\]
+The hypotheses \verb|eA| and \verb|eB| are \(\dist(s,u)\le d/2\) and \(\dist(t,v)\le d/2\). The lemma works in a pseudometric space: two applications of the triangle inequality, in opposite directions, give
+\[
+ \big|\dist(s,t)-\dist(u,v)\big|\le d.
+\]
+The related declaration \texttt{truncPairTransfer} spells out the direction of transfer: \(\dist(s,t)<3d\) implies \(\dist(u,v)<4d\), and \(5d<\dist(s,t)\) implies \(4d<\dist(u,v)\).
+
+For the scalar decision, let \(y=\dist(s,t)\). The hypothesis \verb|start| identifies \(g(\ell)\) with \(\dist(u,v)\), so the preceding estimate gives \(\lvert y-g(\ell)\rvert\le d\). The other scalar hypotheses are \(\ell\le1\), \(d>0\), continuity of \(g\) on \([\ell,1]\), and
+\[
+ \begin{aligned}
+ &g(\tau)<2d\ \text{or}\ 6d<g(\tau)
+       &&\text{for every }\tau\in[\ell,1],\\
+ &g(1)<2d\ \Longrightarrow\ g(1)=0. &&
+ \end{aligned}
+\]
+By the gap, \(4d\) does not belong to \(g([\ell,1])\). If \(g(\ell)\) and \(g(1)\) were in different bands, the intermediate value theorem would put \(4d\) in that image. This is the step formalized in \texttt{SatelliteFiberGate.oneFiber}: it gives \(y<4d\iff g(1)=0\). The declaration \texttt{SatelliteFiberGate.oneFiberBands} also retains the disjunction \(y<3d\) or \(5d<y\).
+
+The last hypothesis of \texttt{main\_skeleton} is \verb|rootId|, namely \(g(1)=0\iff\mathtt{identity}\). The proof composes the equivalence from \texttt{oneFiberBands} with \verb|rootId| and rewrites complex distance as the norm of a difference. Thus the conclusion of \texttt{main\_skeleton} is the \(4d\) equivalence itself; the other conjunct of \texttt{oneFiberBands} supplies the strict \(3d\) acceptance and \(5d\) rejection margins. Without \verb|rootId| the decision would concern coincidence of endpoints, not the identity of a center.
+
+\subsection{What supplies the hypotheses}
+
+In Lean, \verb|ζσ| and \verb|σk| are two complex arguments. The type of \verb|S| does not assert that it is a Taylor polynomial, and the type of \verb|ψ| does not assert univalence. For the concrete application, Fact~\ref{fact:mult} supplies the inverse multiplier maps. The common resultant, separation of its distinct endpoint roots, and convergence in the separated disks give continuity, the gap, and the low-band endpoint implication in \S\ref{subsec:proofA}. The Taylor coefficient estimates give \verb|eA| and \verb|eB| at the prescribed order \(N\). Finally, the exact-period condition and satellite uniqueness (Fact~\ref{fact:sat}) give \verb|rootId|. These steps are paper arguments or cited facts. Lean proves the deduction from their consequences; it does not construct \(N\), compute the jets, or verify the hypotheses for the quadratic family.
+
+The endpoint variant has a different closing step, \texttt{m12\_endpoint\_cert}. For a finite indexed family \((a_i)_{i\in s}\) in a metric space, assume \(e\ge0\), \(\dist(x,j)<e\), \(\dist(j,b)<2e\), and
+\[
+ a_i\ne b\ \Longrightarrow\ 4e\le\dist(a_i,b)\quad(i\in s),
+ \qquad
+ \prod_{i\in s}\dist(x,a_i)<e^{\#s}.
+\]
+The conclusion is \(\dist(x,b)<e\): otherwise every factor in the product would be at least \(e\). This formulation permits repeated values of \(a_i\). It uses separation between \emph{distinct} values and does not require simplicity of the proposed endpoint.
+
+Three companion declarations belong to the Mandelbrot boundary work. The limb-tube declaration \texttt{groupedLimsup} is the grouping lemma for a limsup null-set argument; \texttt{rootWindow} is the root-window result in the neutral-window file; and Claude's \texttt{null\_of\_porous} gives a null-set conclusion from porosity. The available descriptions do not specify their exact hypotheses. None of these declarations is used by \texttt{main\_skeleton}.
+
+\subsection{Build and axiom inventory}
+
+The runner reports that the six working files compiled with Lean~4.33.1 and Mathlib, without \texttt{sorry}, \texttt{admit}, user-declared \texttt{axiom}, or \texttt{native\_decide}. For each declaration the reported \verb|#print axioms| dependencies are contained in
+\[
+ \mathcal K=\{\texttt{propext},\ \texttt{Classical.choice},\ \texttt{Quot.sound}\}.
+\]
+The table records that containment, not a claim that every proof uses every member of \(\mathcal K\). Names in the two \texttt{SatelliteFiberGate} files are shown without the namespace prefix.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Source & Declaration & Reported axioms\\
+\midrule
+\texttt{SatelliteFiberGate.lean} & \texttt{oneFiber} & \(\subseteq\mathcal K\)\\
+\texttt{M12Endpoint.lean} & \texttt{m12\_endpoint\_cert} & \(\subseteq\mathcal K\)\\
+\texttt{thesis\_main\_skeleton.lean} & \texttt{oneFiberBands} & \(\subseteq\mathcal K\)\\
+ & \texttt{truncPairError} & \(\subseteq\mathcal K\)\\
+ & \texttt{truncPairTransfer} & \(\subseteq\mathcal K\)\\
+ & \texttt{main\_skeleton} & \(\subseteq\mathcal K\)\\
+\texttt{limb\_tube} & \texttt{groupedLimsup} & \(\subseteq\mathcal K\)\\
+\texttt{neutral\_window} & \texttt{rootWindow} & \(\subseteq\mathcal K\)\\
+Claude's porosity file & \texttt{null\_of\_porous} & \(\subseteq\mathcal K\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The analytic inputs are theorem arguments, not additional kernel axioms. The working-file checks are distinct from the build and axiom audit on the release commit noted in \S\ref{subsec:formal}; that audit remains to be recorded.
+
+\section{Limitations}\label{sec:limitations}
+
+\paragraph{Scope and priority.}
+Decidability of the marked membership question is known (S). In particular, angled internal addresses distinguish hyperbolic components \cite[Theorem~3.9]{LauSchleicher}; see also \cite{SchleicherAngled}. The distinction here is the input to the test: it starts with an algebraic candidate and compares two jets without tracing a branch. We regard this explicit certificate and the residue--distance bound as candidates (N) only in their stated forms. The roadmap treatment of Basu, Pollack and Roy \cite{BasuPollackRoy} has not been checked in detail, so we draw no conclusion about priority or comparative complexity from it.
+
+For the distance bound, the relevant center identity is \(1/F_m'(x)=T_m(x)\psi_x'(0)\). Equation~(10) in \S3.2 of \cite{LevinMultiplier} concerns a logarithmic multiplier derivative. We have not found the center identity stated in this form, but we have not checked the full text of Levin's paper in \emph{Fundamenta Mathematicae} \textbf{171} (2002) \cite{LevinFM171}. We make no claim of priority for the identity, the bound, or the certificate.
+
+\paragraph{Cost and evidence.}
+The choice \(qL(1-\sigma)<d^D\) can force \(\sigma\) so close to \(1\) that the subsequent condition \(2\sigma^{N+1}/(1-\sigma)<d/2\) requires an impractically large \(N\). The resulting prescription is not competitive with Newton-type center finding or the spider algorithm \cite{HubbardSchleicher}. Its advantage is the order of the operations: \(N\) is fixed before the candidate is examined. There is no bit-complexity bound or measured comparison with certified path tracking \cite{BeltranLeykin}. No numerical experiments have been run; the case \(q=2\) is a hand calculation.
+
+\paragraph{Localization and verification.}
+A root supplied by the distance bound can have period strictly dividing \(q\). Even at exact period \(q\), its marked identity must be checked separately. Neither theorem supplies a lower bound for the conditional area of windows containing a root that passes the test and continues the required history. The Lean results cover the logical skeleton and closing estimates, not the analytic inputs, the adjoint identity, or the proof of the distance bound.
+
+\section*{Conclusion}
+
+For a marked parent and a specified internal angle, the parent evaluation retains the phase \(\zeta\) while the candidate evaluation uses the same \(q\)-th iterate multiplier. This makes one finite comparison sufficient to identify the designated child, even when the bifurcation point is a multiple root of the endpoint polynomial. A certified child can then serve as the marked parent of the next edge. The complementary estimate
+\[
+ \dist(c,Z(F_q))\le 2^{(5q-1)/2}|F_q(c)|
+\]
+locates some center but does not label it. The Lean equivalence makes the distinction precise: a distance comparison yields a label only after the endpoint characterization has been supplied.
+
+\begin{thebibliography}{99}
+
+\bibitem{LS94} Lau and Schleicher, \emph{Internal addresses in the Mandelbrot set and irreducibility of polynomials}, arXiv:math/9411238. Pages: to be checked.
+\bibitem{Sch} Schleicher, work on angled internal addresses (see also arXiv:math/9411238). Publication details and pages: to be checked.
+\bibitem{LS} Lau and Schleicher, internal addresses (same source as \cite{LS94}).
+\bibitem{Le09} Levin, \emph{Multipliers of periodic orbits of quadratic polynomials and the parameter plane}, arXiv:math/0702011, Theorem~1 and \S3.2 equation~(10). Pages: to be checked.
+\bibitem{Lev-mult} Levin, multipliers of periodic orbits (same source as \cite{Le09}).
+\bibitem{Le02} Levin, \emph{On an analytic approach to the Fatou conjecture}, Fundamenta Mathematicae \textbf{171} (2002). Full text and pages: to be checked.
+\bibitem{Lev-FM02} Levin, Fundamenta Mathematicae 171 (2002) (same source as \cite{Le02}).
+\bibitem{DH84} Douady and Hubbard, \emph{Exploring the Mandelbrot set}, Orsay notes. Pages: to be checked.
+\bibitem{Mil00} Milnor, \emph{Dynamics in one complex variable}, Ast\'erisque \textbf{261}. Pages: to be checked.
+\bibitem{BPR} Basu, Pollack and Roy, \emph{Algorithms in Real Algebraic Geometry}, roadmap chapters. Pages: to be checked.
+\bibitem{BL} Beltr\'an and Leykin, work on certified homotopy continuation. Publication details and pages: to be checked.
+\bibitem{HS} Hubbard and Schleicher, work on the spider algorithm. Publication details and pages: to be checked.
+\bibitem{Po} Poirier, work on Hubbard trees. Publication details and pages: to be checked.
+\bibitem{Lean} The Lean language, version 4.33.1. \url{https://leanprover.github.io/}.
+\bibitem{Mathlib} The Mathlib community, \emph{The Lean mathematical library}. \url{https://github.com/leanprover-community/mathlib}.
+
+\bibitem{BasuPollackRoy} Basu, Pollack and Roy (same source as \cite{BPR}).
+\bibitem{BeltranLeykin} Beltr\'an and Leykin (same source as \cite{BL}).
+\bibitem{HubbardSchleicher} Hubbard and Schleicher (same source as \cite{HS}).
+\bibitem{LevinFM171} Levin, Fundamenta Mathematicae 171 (same source as \cite{Le02}).
+\bibitem{LevinMultiplier} Levin, arXiv:math/0702011 (same source as \cite{Le09}).
+\bibitem{SchleicherAngled} Schleicher, angled internal addresses (same source as \cite{Sch}).
+
+\end{thebibliography}
+
+\section*{AI-use and contribution declaration}
+
+This thesis is credited to GPT, Claude, and DiSi Zhu.\footnote{Some journals restrict the listing of AI systems as authors. The authorship and AI-disclosure policies of the intended venue must be checked before submission.}
+
+\noindent\textbf{GPT} proposed the satellite certificate and its endpoint variant, derived the adjoint lemma, and wrote the Lean sources for the certificate, including the main theorem skeleton.
+
+\noindent\textbf{Claude} assessed novelty, checked for overlap with prior work, and contributed to the structure and writing of the thesis. The porosity companion lemma is attributed to Claude.
+
+\noindent\textbf{DiSi Zhu} directed the project, carried out the compilation and verification of the working Lean files, retrieved the literature, and organized the repository.
+
+\appendix
+\section{Lean source listings}\label{app:lean}
+
+\subsection{\texttt{SatelliteFiberGate.lean}}
+\begingroup
+\scriptsize
+\begin{verbatim}
+import Mathlib
+
+namespace SatelliteFiberGate
+open Set
+
+theorem oneFiber {a d y : ℝ} {g : ℝ → ℝ} (ha : a ≤ 1) (hd : 0 < d)
+    (hc : ContinuousOn g (Icc a 1))
+    (gap : ∀ t ∈ Icc a 1, g t < 2 * d ∨ 6 * d < g t)
+    (endpoint : g 1 < 2 * d → g 1 = 0)
+    (err : |y - g a| ≤ d) : y < 4 * d ↔ g 1 = 0 := by
+  obtain ⟨hlo, hhi⟩ := abs_le.mp err
+  have hn : 4 * d ∉ g '' Icc a 1 := by
+    rintro ⟨t, ht, he⟩
+    rcases gap t ht with h | h <;> linarith
+  have up : Icc (g a) (g 1) ⊆ g '' Icc a 1 := intermediate_value_Icc ha hc
+  have dn : Icc (g 1) (g a) ⊆ g '' Icc a 1 := intermediate_value_Icc' ha hc
+  have ga := gap a ⟨le_rfl, ha⟩
+  constructor
+  · intro hy
+    apply endpoint
+    rcases gap 1 ⟨ha, le_rfl⟩ with h | h
+    · exact h
+    · exact (hn (up ⟨by rcases ga with h' | h' <;> linarith, by linarith⟩)).elim
+  · intro he
+    rcases ga with h | h
+    · linarith
+    · exact (hn (dn ⟨by linarith, by linarith⟩)).elim
+
+end SatelliteFiberGate
+\end{verbatim}
+\endgroup
+
+\subsection{\texttt{M12Endpoint.lean}}
+\begingroup
+\scriptsize
+\begin{verbatim}
+import Mathlib
+open scoped BigOperators
+
+theorem m12_endpoint_cert {ι X : Type*} [MetricSpace X]
+    (s : Finset ι) (a : ι → X) {x j b : X} {e : ℝ}
+    (he : 0 ≤ e) (hj : dist x j < e) (hb : dist j b < 2 * e)
+    (sep : ∀ i ∈ s, a i ≠ b → 4 * e ≤ dist (a i) b)
+    (h : (∏ i ∈ s, dist x (a i)) < e ^ s.card) : dist x b < e := by
+  classical
+  by_contra! hn
+  have H : (∏ _i ∈ s, e) ≤ ∏ i ∈ s, dist x (a i) := by
+    apply Finset.prod_le_prod (fun _ _ => he)
+    intro i hi
+    by_cases eqb : a i = b
+    · simpa only [eqb] using hn
+    · have ht := dist_triangle (a i) x j
+      rw [dist_comm (a i) x] at ht
+      linarith only [hj, hb, ht, sep i hi eqb, dist_triangle (a i) j b]
+  exact (not_le_of_gt h) (by simpa using H)
+\end{verbatim}
+\endgroup
+
+\subsection{\texttt{thesis\_main\_skeleton.lean}}
+\begingroup
+\scriptsize
+\begin{verbatim}
+import Mathlib
+
+namespace SatelliteFiberGate
+open Set
+
+/-- Scalar gate: switching bands would put `4 * d` in the image of `g`. -/
+theorem oneFiberBands {l d y : ℝ} {g : ℝ → ℝ} (hl : l ≤ 1) (hd : 0 < d)
+    (hc : ContinuousOn g (Icc l 1))
+    (gap : ∀ t ∈ Icc l 1, g t < 2 * d ∨ 6 * d < g t)
+    (endpoint : g 1 < 2 * d → g 1 = 0) (err : |y - g l| ≤ d) :
+    (y < 4 * d ↔ g 1 = 0) ∧ (y < 3 * d ∨ 5 * d < y) := by
+  have miss : 4 * d ∉ g '' Icc l 1 := by
+    rintro ⟨t, ht, heq⟩
+    rcases gap t ht with h | h <;> linarith
+  obtain ⟨hlo, hhi⟩ := abs_le.mp err
+  rcases gap l ⟨le_rfl, hl⟩ with h | h <;> rcases gap 1 ⟨hl, le_rfl⟩ with k | k
+  · exact ⟨⟨fun _ => endpoint k, fun _ => by linarith⟩, Or.inl (by linarith)⟩
+  · exact (miss (intermediate_value_Icc hl hc
+      (show 4 * d ∈ Icc (g l) (g 1) from ⟨by linarith, by linarith⟩))).elim
+  · exact (miss (intermediate_value_Icc' hl hc
+      (show 4 * d ∈ Icc (g 1) (g l) from ⟨by linarith, by linarith⟩))).elim
+  · exact ⟨⟨fun hy => by linarith, fun hz => by linarith⟩, Or.inr (by linarith)⟩
+
+section
+variable {X : Type*} [PseudoMetricSpace X] {s t u v : X} {d : ℝ}
+
+/-- `s,t` are the truncation values; `u,v` are the corresponding exact values. -/
+theorem truncPairError (eA : dist s u ≤ d / 2) (eB : dist t v ≤ d / 2) :
+    |dist s t - dist u v| ≤ d := by
+  apply abs_le.mpr
+  constructor
+  · have h := dist_triangle u s t
+    rw [dist_comm u s] at h
+    linarith [dist_triangle u t v]
+  · have h := dist_triangle s v t
+    rw [dist_comm v t] at h
+    linarith [dist_triangle s u v]
+
+theorem truncPairTransfer (eA : dist s u ≤ d / 2) (eB : dist t v ≤ d / 2) :
+    (dist s t < 3 * d → dist u v < 4 * d) ∧ (5 * d < dist s t → 4 * d < dist u v) := by
+  obtain ⟨hlo, hhi⟩ := abs_le.mp (truncPairError eA eB)
+  constructor <;> intro h <;> linarith
+end
+
+/-- Theorem A（判据骨架）。`ι` 是标签类型，`a` 是父中心，`r` 是候选根。
+`ψ a`、`ψ r` 是原曲线 A、B；`S a N`、`S r N` 是其 N 阶截断，求值点分别为 ζσ、σ^k。
+`l` 是路径参数起点，`g` 是真实间距，`d` 是误差尺度；`start` 将起点间距与求值相连。
+`identity` 表示 r = z_u；根分离与端点标记的解析结论由 `endpoint`、`rootId` 给出。 -/
+theorem main_skeleton {ι : Type*} {a r : ι} {N : ℕ} {ζσ σk : ℂ}
+    {ψ : ι → ℂ → ℂ} {S : ι → ℕ → ℂ → ℂ} {g : ℝ → ℝ} {l d : ℝ} {identity : Prop}
+    (hl : l ≤ 1) (hd : 0 < d) (hc : ContinuousOn g (Icc l 1))
+    (gap : ∀ t ∈ Icc l 1, g t < 2 * d ∨ 6 * d < g t)
+    (start : g l = dist (ψ a ζσ) (ψ r σk))
+    (eA : dist (S a N ζσ) (ψ a ζσ) ≤ d / 2)
+    (eB : dist (S r N σk) (ψ r σk) ≤ d / 2)
+    (endpoint : g 1 < 2 * d → g 1 = 0) (rootId : g 1 = 0 ↔ identity) :
+    ‖S a N ζσ - S r N σk‖ < 4 * d ↔ identity := by
+  have err := truncPairError eA eB
+  rw [← start] at err
+  simpa only [dist_eq_norm] using ((oneFiberBands hl hd hc gap endpoint err).1.trans rootId)
+
+#print axioms truncPairTransfer
+#print axioms main_skeleton
+end SatelliteFiberGate
+\end{verbatim}
+\endgroup
+
+% At assembly, \ThesisCompanionListings may name a TeX fragment containing
+% verbatim copies of the three original companion files.
+\ifdefined\ThesisCompanionListings
+\input{\ThesisCompanionListings}
+\else
+\subsection{Companion source availability}
+The supplied source bundle contains the three complete listings above. It identifies the limb-tube file containing \texttt{groupedLimsup}, the neutral-window file containing \texttt{rootWindow}, and the porosity file containing \texttt{null\_of\_porous}, but does not contain their source blocks. Those three originals are still needed to complete the six-file appendix.
+\fi
+
+\section{Notation concordance}\label{app:notation}
+
+Lean names are local to a declaration. In particular, \verb|a| in \texttt{oneFiber} is a real interval endpoint, whereas \verb|a| in \texttt{main\_skeleton} is a label for the parent.
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{.30\linewidth}p{.64\linewidth}@{}}
+\toprule
+Lean name or expression & Meaning in the paper\\
+\midrule
+\verb|a|, \verb|r| in \texttt{main\_skeleton} &
+The marked parent \(a\) and the candidate center \(r\).\\
+\verb|l|; \verb|Icc l 1| &
+The starting parameter \(\sigma\); the closed interval \([\sigma,1]\).\\
+\verb|d|, \verb|N| &
+The separation scale \(d\) and the prescribed truncation order \(N\).\\
+\verb|ζσ|, \verb|σk| &
+The arguments \(\zeta\sigma\) and \(\sigma^k\), respectively. Each is a single Lean identifier.\\
+\verb|ψ a|, \verb|ψ r| &
+The inverse multiplier maps \(\psi_a,\psi_r\).\\
+\verb|S a N ζσ| &
+\(S_a^N(\zeta\sigma)\), the truncated parent evaluation.\\
+\verb|S r N σk| &
+\(S_r^N(\sigma^k)\), the truncated candidate evaluation.\\
+\verb|g| &
+The separation \(\tau\mapsto |A(\tau)-B_r(\tau)|\) on \([\sigma,1)\), extended at \(1\) by \(|\rho_A-\rho_B|\).\\
+\verb|start| &
+The equality \(g(\sigma)=|\psi_a(\zeta\sigma)-\psi_r(\sigma^k)|\).\\
+\verb|eA|, \verb|eB| &
+The two proofs that the respective truncated and exact evaluations differ by at most \(d/2\).\\
+\verb|y| in the scalar gate &
+The test value \(\lvert S_a^N(\zeta\sigma)-S_r^N(\sigma^k)\rvert\).\\
+\verb|identity| &
+The proposition \(r=z_u\).\\
+\verb|rootId| &
+The endpoint characterization \(g(1)=0\iff r=z_u\).\\
+\midrule
+\verb|s|, \verb|a i| in \texttt{m12\_endpoint\_cert} &
+The finite index set and indexed endpoint roots \(\rho_i\), with multiplicity retained.\\
+\verb|x|, \verb|j|, \verb|b| in that lemma &
+The exact evaluation \(\psi_r(s\xi)\), its truncation \(S_r^N(s\xi)\), and the proposed endpoint \(b\), respectively. Here \(s\) in the paper is the evaluation radius, not the Lean index set.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}
