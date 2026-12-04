@@ -1,0 +1,1265 @@
+
+
+\documentclass[11pt]{amsart}
+
+\usepackage{amssymb,amsmath,amsthm}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- theorem environments ----------
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{fact}[theorem]{Fact}
+\newtheorem*{thmA}{Theorem A}
+\newtheorem*{thmB}{Theorem B}
+\newtheorem*{problem}{Problem}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{notation}[theorem]{Notation}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% ---------- macros ----------
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\D}{\mathbb{D}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\QQ}{\mathbb{Q}}
+\newcommand{\M}{\mathcal{M}}
+\DeclareMathOperator{\Res}{Res}
+\DeclareMathOperator{\dist}{dist}
+\DeclareMathOperator{\diam}{diam}
+\newcommand{\lean}[1]{\texttt{#1}}
+
+\begin{document}
+
+\title[A path-free certificate for satellite centers]{A Path-Free Certificate for Satellite Centers of the Mandelbrot Set, with a Residue--Distance Bound for Gleason Polynomials and a Lean Formalization of the Closing Lemmas}
+
+\author{GPT}
+\author{Claude}
+\author{DiSi Zhu}
+
+\thanks{\emph{Contributions and use of generative AI.}
+This thesis was produced in a human-directed pipeline involving two generative AI systems.
+GPT (OpenAI; version: [to be filled in from the API logs]) proposed the satellite certificate
+(Theorem~A) and its endpoint variant, derived the residue--distance bound (Theorem~B),
+and wrote the Lean~4 source of the closing lemmas.
+Claude (Anthropic; version: [to be filled in from the API logs]) assessed novelty against the
+literature retrieved for the project, fixed the scope of the claims, corrected inconsistencies
+between successive drafts, and drafted the text of this thesis.
+DiSi Zhu set up and directed the project, fixed its division of labour and its authorship,
+operated (through an automated runner) compilation and source retrieval, and is responsible
+for the final content. The AI systems are listed in the byline by decision of the project owner,
+to keep their role fully visible. AI systems cannot assume accountability for a work, so
+accountability rests with the human author. Only the statements listed in Section~6 are
+machine-checked; all other arguments are informal. Whether the informal arguments have been
+independently checked by a human reader is stated in the section on limitations.}
+
+\subjclass[2020]{Primary 37F10; Secondary 68V20}
+\keywords{Mandelbrot set, hyperbolic components, satellite bifurcation, multiplier map,
+Gleason polynomials, certified computation, Lean, Mathlib}
+\date{\today}
+
+\begin{abstract}
+Let $f_c(z)=z^2+c$ and let $F_n(c)=f_c^n(0)$ be the Gleason polynomials.
+We are given three inputs: a marked center $a$ of exact period $p$; a primitive $k$-th root
+of unity $\zeta$, with $k\ge 2$; and a root $r$ of $F_q$ of exact period $q=pk$.
+We ask whether $r$ is the center of the satellite component attached to the component of $a$
+at the internal angle of $\zeta$.
+That this question is decidable is classical. By the completeness of angled internal addresses
+(Lau--Schleicher), two hyperbolic parameters have the same address exactly when they lie in the
+same hyperbolic component.
+We record an explicit, path-free certificate for the question.
+The parent's inverse multiplier map is evaluated at $\zeta\sigma$, and the candidate's at
+$\sigma^k$. The two values are compared through the single integer polynomial
+$Q(c)=\Res_z\bigl(f_c^q(z)-z,\ \partial_z f_c^q(z)-1\bigr)$.
+This gives rational constants $d,\sigma$ and a truncation order $N$, depending only on $q$,
+with the following property: $r$ is the designated satellite center if and only if the order-$N$
+Taylor truncations at the two centers differ by less than $4d$. Accepted values are below $3d$
+and rejected values exceed $5d$.
+No bifurcation point is located, and no root is tracked along a path.
+As a companion result we give an elementary proof that
+$\dist(c,Z(F_q))\le 2^{(5q-1)/2}\lvert F_q(c)\rvert$ for all $q\ge1$ and $c\in\C$.
+The closing interval and product-separation lemmas are formalized in Lean~4 with Mathlib.
+The univalence of the multiplier map and the uniqueness of satellite bifurcation are cited,
+not formalized.
+The truncation order obtained is far too large for practical use.
+We make no claim of priority.
+\end{abstract}
+
+\maketitle
+
+% =====================================================================
+\section{Introduction}\label{sec:intro}
+% =====================================================================
+
+\subsection{The problem}
+For $c\in\C$ let $f_c(z)=z^2+c$, and let
+\[
+  F_n(c)=f_c^{\,n}(0)\in\Z[c],\qquad n\ge1,
+\]
+be the \emph{Gleason polynomials}. The Mandelbrot set $\M$ is the set of parameters whose
+critical orbit is bounded. Each hyperbolic component $W$ of the interior of $\M$ has a period $m$
+and a unique \emph{center}, which is a root of $F_m$ of exact period $m$. The component is
+uniformized by its multiplier map. At every boundary point of $W$ whose internal angle is a
+reduced fraction $j/k$ with $k\ge2$, a \emph{satellite} component of period $mk$ is attached
+(Section~\ref{sec:prelim}). Starting from the center $0$ of the main cardioid and repeating
+satellite steps produces centers labelled by finite sequences of internal angles.
+
+From an algebraic point of view, the centers of period dividing $q$ are the $2^{q-1}$ roots of the
+integer polynomial $F_q$. These roots carry no labels: Galois conjugation permutes them, and
+unlabelled numerical data cannot tell apart two roots exchanged by a symmetry. A simple model makes
+the obstruction concrete. The four roots $\pm1\pm i$ of $z^4+4$ all have derivatives of the same
+modulus, and any relabelling leaves the unlabelled residue and derivative data unchanged.
+Distinguishing a satellite from its ``mirror'' satellites therefore requires information that keeps
+the \emph{phase} of the internal angle. This thesis studies the following problem.
+
+\begin{problem}
+Given
+\begin{enumerate}
+\item a \emph{marked} center $a$ of exact period $p$, i.e.\ given in a fixed complex embedding
+      together with enough data to evaluate its center jet;
+\item a primitive $k$-th root of unity $\zeta=e^{2\pi i\theta}$, $\theta=j/k$ in lowest terms,
+      $k\ge2$; and
+\item a root $r$ of $F_q$, $q=pk$, of exact period $q$,
+\end{enumerate}
+decide whether $r$ is the center $z_u$ of the satellite component attached to the component of $a$
+at the boundary point of internal angle $\theta$.
+\end{problem}
+
+A natural numerical approach follows the internal ray of angle $\theta$ from $a$ to the bifurcation
+point and continues by nearest-root tracking into the child component. Two things make this
+delicate. The path must be certified, for example in the sense of certified homotopy
+tracking~\cite{BL}. And at the bifurcation point two branches of the relevant parabolic equation
+meet, so the root being tracked is not simple there. The certificate below avoids both issues.
+
+\subsection{What is known}
+\emph{Decidability.} Questions of this kind are decidable by classical combinatorial methods.
+Lau and Schleicher~\cite{LS} define the internal address of a parameter by an explicit procedure
+(Algorithm~3.2 in the arXiv version~\cite{Sch}). Starting from $S_0=1$ and the ray pair of
+period~$1$, each step selects the ray pair of smallest period that separates the current ray pair
+from~$c$. This yields a strictly increasing sequence $S_0\to S_1\to\cdots$, refined to
+\emph{angled} internal addresses $(S_0)_{p_0/q_0}\to(S_1)_{p_1/q_1}\to\cdots$ by recording the
+sub-wake that contains~$c$ (Definition~3.8 of~\cite{Sch}). Their completeness theorem
+(Theorem~3.9 of~\cite{Sch}; quoted as Fact~\ref{fact:LS} below) states that two hyperbolic
+parameters have the same angled internal address if and only if they lie in the same hyperbolic
+component. Combined with external angles, Hubbard trees~\cite{Po}, or the spider
+algorithm~\cite{HS}, the combinatorial data of a center can be computed. A semialgebraic route
+through roadmap algorithms~\cite{BPR} is available in principle. We therefore do \emph{not} claim
+decidability. We note one difference of direction: Algorithm~3.2 of~\cite{Sch} starts from a known
+parameter and builds its address, while the present certificate starts from an algebraic candidate
+and decides one satellite edge.
+
+\emph{Multiplier and limb estimates.} Levin~\cite{Le09} proves a limb diameter bound. In his
+notation it reads: there is $A>0$ such that for every hyperbolic component $W$ of period $n$ and
+every $t=p/q\in[-1/2,1/2]\setminus\{0\}$,
+\[
+  \diam L(W,t)\le A\cdot 4^n/p .
+\]
+He also shows that the inverse multiplier map $\psi_W$ extends holomorphically to an explicit domain
+$\Omega_n$ and is univalent on a subdomain $\tilde\Omega_n$. His Section~3.2 (``Two identities'')
+expands a rational function in partial fractions over the orbit points $b_k$ of the periodic cycle.
+This gives two identities for the logarithmic derivative $\rho'/\rho$ of the multiplier, namely
+$\sum_k\gamma_k=\rho'/\rho$ and $\sum_k b_k\gamma_k=-n+2c\rho'/\rho$. These identities concern the
+multiplier's derivative and a partial-fraction expansion over \emph{orbit points}. The companion
+lemma of this thesis instead uses a partial-fraction expansion of $1/F_q$ over the \emph{centers},
+and the identity $1/F_m'(x)=T_m(x)\psi_x'(0)$ (Section~\ref{subsec:jets}).
+Series of the type $\sum_n 1/(f^n)'(c)$ are studied by Levin in~\cite{Le02}. We have not been able
+to consult the full text of~\cite{Le02}.
+
+\subsection{What this thesis adds}
+All constants below are effective. We use the integer polynomial
+\begin{equation}\label{eq:M}
+  M(c,t)=\Res_z\bigl(f_c^q(z)-z,\ \partial_z f_c^q(z)-t\bigr)=\sum_{i,j}m_{ij}\,c^i t^j\in\Z[c,t],
+  \qquad Q(c)=M(c,1),
+\end{equation}
+which depends only on $q$ (Section~\ref{subsec:Q}). Write $D=\deg Q$ and
+$L=\sum_{i,j} j\,\lvert m_{ij}\rvert\,2^i$. For a center $x$ we write $\psi_x$ for the inverse
+multiplier map of its component, with $\psi_x(0)=x$, and $S_x^N$ for its Taylor polynomial of
+order $N$ at $0$ (Section~\ref{subsec:jets}).
+
+\begin{thmA}[Path-free satellite certificate]
+Let $p\ge1$, $k\ge2$, $q=pk$. Choose rational numbers $0<d<1/2$ and $0<\sigma<1$ and an integer
+$N\ge0$ such that
+\begin{enumerate}
+\item[(a)] any two distinct roots of $Q$ are at distance greater than $8d$;
+\item[(b)] $qL(1-\sigma)<d^{D}$;
+\item[(c)] $2\sigma^{N+1}/(1-\sigma)<d/2$.
+\end{enumerate}
+Let $a$ be a center of exact period $p$, let $\zeta$ be a primitive $k$-th root of unity, and let
+$z_u$ be the center of the satellite component attached at $\psi_a(\zeta)$. Then for every root $r$
+of $F_q$ of exact period $q$,
+\[
+  \boxed{\quad r=z_u\ \Longleftrightarrow\ \bigl\lvert S_a^N(\zeta\sigma)-S_r^N(\sigma^k)\bigr\rvert<4d.\quad}
+\]
+More precisely, the left-hand quantity is $<3d$ if $r=z_u$ and $>5d$ otherwise.
+\end{thmA}
+
+Constants satisfying (a)--(c) exist because $Q\not\equiv0$. Condition~(a) needs only a root
+separation for the squarefree part of $Q$. The constants depend only on $q$: not on the candidate
+$r$, and not on the angle. The test reads only finitely many Taylor coefficients at the two centers,
+and these are obtained by solving linear equations over $\QQ(x)$ (Section~\ref{subsec:jets}). Unlike
+continuation methods, it needs no prior labelled sample of the child branch, and it does not require
+the bifurcation point to be a simple root of $Q$. The strict gap between $3d$ and $5d$ allows the
+comparison to be made rigorously with interval arithmetic. The price is that $N$, obtained through
+the factor $d^{D}$ in~(b), is far too large for practical use.
+
+Since the parent is marked, Theorem~A can be applied edge by edge, starting from the center $0$ of
+the main cardioid. This identifies the center labelled by any finite sequence of satellite angles.
+An equivalent endpoint formulation is discussed in Section~5. It uses, for each period $p$ and root
+of unity $\xi$, the resultant of period $p$ evaluated at $\xi$, and its constants depend only on
+$(p,\xi)$.
+
+\begin{thmB}[Residue--distance bound]
+For every $q\ge1$ and every $c\in\C$,
+\[
+  \dist\bigl(c,Z(F_q)\bigr)\le 2^{(5q-1)/2}\,\lvert F_q(c)\rvert ,
+\]
+where $Z(F_q)\subset\C$ is the zero set of $F_q$.
+\end{thmB}
+
+The proof (Section~3) combines four facts: the identity $1/F_m'(x)=T_m(x)\psi_x'(0)$ at centers
+$x$ of exact period $m\mid q$; the bound $\lvert T_m(x)\rvert\le 2^{2q-1}$; the area inequality
+$\sum_{x\in Z(F_q)}\lvert\psi_x'(0)\rvert^2\le4$; and the partial-fraction expansion of $1/F_q$ over
+its $2^{q-1}$ simple roots, followed by Cauchy--Schwarz. The bound guarantees a root of $F_q$ near
+$c$. It does \emph{not} guarantee that this root is a designated center, nor even that its exact
+period is~$q$. Identification is the job of Theorem~A.
+
+\emph{Formalization.} Two closing lemmas are formalized in Lean~4 (version 4.33.1) with
+Mathlib~\cite{Lean,Mathlib}, using only \lean{import Mathlib}:
+\begin{itemize}
+\item \lean{SatelliteFiberGate.oneFiber}. Let $a\le1$, $d>0$, $y\in\mathbb R$, and let
+  $g:\mathbb R\to\mathbb R$ be continuous on $[a,1]$. Assume $g(t)<2d$ or $g(t)>6d$ for every
+  $t\in[a,1]$, assume $g(1)<2d$ implies $g(1)=0$, and assume $\lvert y-g(a)\rvert\le d$. Then
+  $y<4d\iff g(1)=0$. In the application $g(s)=\lvert\psi_a(\zeta s)-\psi_r(s^k)\rvert$, extended
+  to $s=1$, the left endpoint of the interval is $\sigma$, and $y$ is the truncated distance.
+  The Lean variable \lean{a} is this real endpoint, not the parent center.
+\item \lean{m12\_endpoint\_cert}. Let $X$ be a metric space, $s$ a finite index set,
+  $(a_i)_{i\in s}$ points of $X$, $x,j,b\in X$, and $e\ge0$. Assume $\dist(x,j)<e$,
+  $\dist(j,b)<2e$, $4e\le\dist(a_i,b)$ whenever $a_i\ne b$, and
+  $\prod_{i\in s}\dist(x,a_i)<e^{\lvert s\rvert}$. Then $\dist(x,b)<e$.
+\end{itemize}
+Neither the univalence of the multiplier map, nor the uniqueness of satellite bifurcation, nor
+Theorem~B is formalized. At the time of writing this part, the build and the
+\lean{\#print axioms} audit have not been rerun on the release commit; their status is reported in
+Section~6.
+
+\subsection{Status of the contributions}
+We separate the layers of the work as follows.
+
+\begin{center}
+\begin{tabular}{@{}p{0.34\textwidth}p{0.17\textwidth}p{0.40\textwidth}@{}}
+\toprule
+Layer & Status & Basis \\
+\midrule
+Decidability of identifying satellite centers & known & angled internal addresses
+  \cite[Thm.~3.9]{Sch}; combinatorial algorithms \cite{Po,HS}; roadmaps \cite{BPR} \\
+Explicit path-free certificate (Theorem~A) & candidate; no priority claim & not found in
+  \cite{Sch,Le09}; \cite{BPR} not checked against this formulation \\
+Distance bound (Theorem~B) & candidate; no priority claim & not found in \cite{Le09};
+  \cite{Le02} not consulted in full \\
+Lean formalization & closing lemmas only & Section~6 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+We state our position as follows. The decidability of identifying satellite centers is classical
+(via angled internal addresses). Our contribution is an explicit, path-free certificate with an effective
+truncation order, together with a residue--distance bound for the Gleason polynomials; both are offered
+without any claim of priority, and the closing steps of the certificate are machine-checked in Lean.
+
+% Citation keys used in this part: DH84 (Douady--Hubbard, Orsay notes),
+% Mil00 (Milnor, Periodic orbits, external rays and the Mandelbrot set),
+% LS94 (Lau--Schleicher, arXiv:math/9411238), Lev-mult (Levin, arXiv:math/0702011),
+% Lev-FM02 (Levin, Fund. Math. 171 (2002)).
+
+\section{Preliminaries}\label{sec:prelim}
+
+This section fixes notation and collects the classical facts we use. With the exception
+of the elementary observations made in passing (exact period, the factorisation of the
+Gleason polynomials), \emph{everything in this section is quoted from the literature
+and is not proved here}. None of it is formalized in Lean; see
+Table~\ref{tab:status} at the end of the section.
+
+\subsection{The quadratic family and Gleason polynomials}
+
+\begin{notation}\label{not:basic}
+For $c\in\C$ let $f_c(z)=z^2+c$, and for $n\ge 0$ let
+\[
+F_n(c)=f_c^{\,n}(0),\qquad\text{so}\qquad F_0=0,\quad F_1(c)=c,\quad F_{n+1}=F_n^2+c .
+\]
+For $n\ge1$, $F_n\in\Z[c]$ is monic of degree $2^{n-1}$. We write $Z(F_n)\subset\C$ for its
+set of roots, $\dist(c,Z)=\min_{x\in Z}|c-x|$ for finite $Z\subset\C$, and $\D$ for the open
+unit disc. We also write
+\[
+\Phi_m(c,z)=f_c^{\,m}(z),\qquad\text{so that}\qquad \Phi_m(c,0)=F_m(c),\qquad
+\partial_z\Phi_m(c,z)=2^m\prod_{j=0}^{m-1}f_c^{\,j}(z).
+\]
+\end{notation}
+
+The Mandelbrot set is $\M=\{c\in\C:\ (F_n(c))_{n\ge0}\ \text{is bounded}\}$.
+
+\begin{fact}[\cite{DH84,Mil00}]\label{fact:radius}
+$c\in\M$ if and only if $|F_n(c)|\le 2$ for all $n\ge1$. In particular
+$\M\subset\overline{D}(0,2)$, so the area of $\M$ is at most $4\pi$.
+\end{fact}
+
+\paragraph{Exact period.}
+Let $x\in Z(F_n)$ with $n\ge1$. Then $0$ is periodic for $f_x$; let $m$ be its exact period,
+i.e.\ the least $j\ge1$ with $F_j(x)=0$. Then $F_j(x)=0$ if and only if $m\mid j$; in
+particular $m\mid n$. Hence a root $x$ of $F_q$ has exact period $q$ if and only if
+$F_j(x)\neq0$ for every proper divisor $j$ of $q$. This is the elementary filter used in
+Section~4 to discard roots of lower period.
+
+\begin{definition}[Gleason polynomials]\label{def:gleason}
+The polynomials $F_n$ are the \emph{Gleason polynomials}. Their \emph{primitive part} is
+\[
+Q_n(c)=\prod_{\substack{x\in Z(F_n)\\ x \text{ of exact period } n}}(c-x).
+\]
+\end{definition}
+
+The roots of $F_n$ are simple (Lemma~\ref{lem:simple} below; this observation goes back to
+Gleason, see \cite{DH84}). Sorting the roots by exact period therefore gives
+\[
+F_n=\prod_{d\mid n}Q_d,\qquad\text{equivalently}\qquad Q_n=\prod_{d\mid n}F_d^{\,\mu(n/d)} .
+\]
+The set of roots of exact period $n$ is stable under $\mathrm{Gal}(\overline{\QQ}/\QQ)$,
+because it is cut out by $F_n(x)=0$ and $F_j(x)\ne0$ ($j<n$). So $Q_n\in\QQ[c]$. Being a
+monic factor of the monic integer polynomial $F_n$, $Q_n$ lies in $\Z[c]$ by Gauss's lemma.
+
+\subsection{Hyperbolic components and the multiplier map}
+
+A parameter $c$ is \emph{hyperbolic} if $f_c$ has an attracting cycle. A quadratic
+polynomial has at most one attracting cycle, since every attracting cycle attracts the
+critical point. The hyperbolic parameters form an open subset of the interior of $\M$.
+A \emph{hyperbolic component} $W$ is a connected component of this set. The exact period
+$n$ of the attracting cycle is constant on $W$ and is called the \emph{period} of $W$. The
+\emph{multiplier map} $\rho_W\colon W\to\D$ sends $c$ to the multiplier
+$(f_c^{\,n})'(z_0)$ of that cycle, where $z_0$ is any point of the cycle.
+
+\begin{fact}[Douady--Hubbard \cite{DH84}; see also \cite{Mil00}]\label{fact:DH}
+Let $W$ be a hyperbolic component of period $n$.
+\begin{enumerate}
+\item $\rho_W\colon W\to\D$ is a biholomorphism.
+\item $\rho_W$ extends to a homeomorphism $\overline W\to\overline\D$.
+\item Consequently $W$ contains exactly one \emph{center} $c_W=\rho_W^{-1}(0)$. It is a
+root of $Q_n$. Conversely, every root of $Q_n$ is the center of exactly one hyperbolic
+component, and that component has period $n$.
+\end{enumerate}
+\end{fact}
+
+\begin{notation}\label{not:psi}
+We write $\psi_W=\rho_W^{-1}\colon\D\to W$. For $x\in Z(F_q)$ we write $W_x$ for the
+hyperbolic component with center $x$ and $\psi_x=\psi_{W_x}$, so that $\psi_x(0)=x$.
+Distinct roots of $F_q$ are centers of distinct, hence pairwise disjoint, components.
+Since $W\subset\M\subset\overline D(0,2)$, we have $|\psi_W|\le2$ on $\D$. By Cauchy's
+estimates, every Taylor coefficient of $\psi_W$ at $0$ then has modulus at most $2$. We
+use the boundary extension in Fact~\ref{fact:DH}(2) only through radial limits,
+\[
+\psi_W(e^{2\pi i t})=\lim_{s\uparrow1}\psi_W(s\,e^{2\pi i t}),
+\]
+and call $\psi_W(1)$ the \emph{root} of $W$.
+\end{notation}
+
+\subsection{Internal angles and satellite bifurcation}
+
+Let $W$ be a hyperbolic component of period $p$. For $t\in\QQ/\Z$, the \emph{internal ray}
+of angle $t$ in $W$ is $\psi_W([0,1)\,e^{2\pi i t})$, and it lands at $\psi_W(e^{2\pi i t})$.
+The letter $p$ is reserved for the period of the parent. We therefore write rational
+internal angles as $t=u/k$ with $\gcd(u,k)=1$, put $\zeta=e^{2\pi i u/k}$ and $q=pk$, and
+assume throughout that $k\ge2$.
+
+\begin{fact}[Satellite bifurcation; Douady--Hubbard \cite{DH84}, Milnor \cite{Mil00}]
+\label{fact:satellite}
+Let $W$ have period $p$ and let $t=u/k$ with $k\ge2$ be as above. The point
+$c_t=\psi_W(\zeta)$ is the root of exactly one hyperbolic component $W_t\neq W$. This
+component has exact period $q=pk$. Equivalently, $W_t$ is the unique hyperbolic component
+$W'$ of exact period $q$ with $\psi_{W'}(1)=c_t$. We write $x_t$ for the center of $W_t$;
+it is a root of $Q_q$.
+\end{fact}
+
+\begin{remark}\label{rem:geometric-only}
+Fact~\ref{fact:satellite} is a \emph{geometric} uniqueness statement. It does not tell us
+which of the $\deg Q_q$ algebraic roots of $Q_q$ is $x_t$. Identifying $x_t$ among the
+roots of $F_q$, from finite data at the centers and without following a path in parameter
+space, is the subject of Section~4. We use Fact~\ref{fact:satellite} there as a black box.
+It is not proved in this thesis and it is not formalized.
+\end{remark}
+
+\subsection{Decidability is known}
+
+Lau and Schleicher \cite{LS94} attach to each hyperbolic component an \emph{angled internal
+address}. By \cite[Thm.~3.9]{LS94}, angled internal addresses distinguish hyperbolic
+components. Their construction runs from the component (or its parameter) to the address.
+Combined with exact arithmetic on the roots of Gleason polynomials, this makes the
+following identification problem decidable: given a marked parent center $a$, an internal
+angle $t$ and a root $r$ of $F_q$, decide whether $r=x_t$. \emph{We regard this
+decidability as known and make no claim at this level.}
+
+What the following sections add is narrower:
+\begin{itemize}
+\item an explicit, path-free certificate for the identification, whose truncation order
+depends only on the period and the angle (Section~4);
+\item an unconditional residue--distance bound for the Gleason polynomials
+(Section~\ref{sec:adjoint}).
+\end{itemize}
+Both are \emph{candidates} for novelty in the form stated. We have not found them stated
+in this form in the literature we could consult, and we make no claim of priority.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Item & Status in this thesis & Lean \\
+\midrule
+Fact~\ref{fact:radius} ($\M\subset\overline D(0,2)$) & cited & no \\
+Fact~\ref{fact:DH} (multiplier map biholomorphic) & cited & no \\
+Fact~\ref{fact:satellite} (satellite uniqueness) & cited & no \\
+\cite[Thm.~3.9]{LS94} (decidability layer) & cited; not claimed & no \\
+Lemma~\ref{lem:simple} (simple roots) & proved & no \\
+Theorem~\ref{thm:adjoint} (residue--distance bound) & proved on paper & no \\
+Closing lemmas of Section~4 & proved & yes (see Section~7) \\
+\bottomrule
+\end{tabular}
+\caption{What is cited, what is proved, and what is formalized. The build and
+axiom audit of the Lean files on the release commit is reported in Section~7.}
+\label{tab:status}
+\end{table}
+
+\section{The adjoint lemma}\label{sec:adjoint}
+
+This section proves a linear bound on the distance from an arbitrary parameter to the
+root set of $F_q$, in terms of the critical-return residue $|F_q(c)|$. It bypasses the
+inverse straightening map. Its only dynamical input is the multiplier map
+(Fact~\ref{fact:DH}), used in two ways:
+\begin{itemize}
+\item locally at a center, to compute $\psi_x'(0)$ (Proposition~\ref{prop:adjoint});
+\item globally, through injectivity of $\psi_x$ on $\D$, in the area estimate
+(Lemma~\ref{lem:area}).
+\end{itemize}
+
+\begin{theorem}[Residue--distance bound]\label{thm:adjoint}
+For every integer $q\ge1$:
+\begin{enumerate}
+\item $\displaystyle\sum_{x\in Z(F_q)}\Bigl|\Res_{c=x}\frac{1}{F_q(c)}\Bigr|
+=\sum_{x\in Z(F_q)}\frac{1}{|F_q'(x)|}\le 2^{(5q-1)/2}$;
+\item for every $c\in\C$,
+\[
+\dist\bigl(c,Z(F_q)\bigr)\le 2^{(5q-1)/2}\,|F_q(c)| .
+\]
+\end{enumerate}
+\end{theorem}
+
+The bound in (2) is an \emph{upper} bound on the distance. Its scope is discussed in
+Remark~\ref{rem:scope}. We refer to Proposition~\ref{prop:adjoint} below as the
+\emph{adjoint identity} and to Theorem~\ref{thm:adjoint} as the \emph{adjoint lemma}. The
+name records that the parameter derivative of a Gleason polynomial at a center is,
+up to an explicit orbit factor, the reciprocal of the derivative of the inverse multiplier
+map at~$0$.
+
+\subsection{Simple roots and partial fractions}
+
+\begin{lemma}[Gleason]\label{lem:simple}
+For $n\ge1$, $F_n'=1+2G_n$ with $G_n\in\Z[c]$. Consequently every root of $F_n$ is simple,
+and $\#Z(F_n)=\deg F_n=2^{n-1}$.
+\end{lemma}
+
+\begin{proof}
+We have $F_1'=1$ and $F_{n+1}'=2F_nF_n'+1$. By induction, $F_n'\equiv1\pmod 2$ in
+$\Z[c]$, i.e.\ $F_n'=1+2G_n$ with $G_n\in\Z[c]$.
+
+Suppose $F_n(x)=F_n'(x)=0$. Then $x$ is an algebraic integer, since $F_n$ is monic with
+integer coefficients. Hence $G_n(x)$ is an algebraic integer. But $G_n(x)=-1/2$, which is
+not an algebraic integer, a contradiction. So the roots of $F_n$ are simple. Finally,
+$\deg F_n=2^{n-1}$ because $F_{n+1}=F_n^2+c$ and $F_1=c$.
+\end{proof}
+
+\begin{lemma}[Partial fractions and reduction]\label{lem:reduction}
+Let $q\ge1$ and $Z=Z(F_q)$. For every $c\in\C\setminus Z$,
+\begin{equation}\label{eq:pf}
+\frac{1}{F_q(c)}=\sum_{x\in Z}\frac{1}{F_q'(x)\,(c-x)} .
+\end{equation}
+Consequently, for every $c\in\C$,
+\begin{equation}\label{eq:reduction}
+\dist(c,Z)\le |F_q(c)|\;S_q,\qquad S_q:=\sum_{x\in Z}\frac{1}{|F_q'(x)|}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{lem:simple}, $F_q$ is monic with $2^{q-1}$ simple roots, and $1/F_q$ has a
+simple pole at each $x\in Z$ with residue $1/F_q'(x)$. Consider the difference of the two
+sides of \eqref{eq:pf}. It is a rational function with no poles in $\C$, and it tends to
+$0$ at infinity because $\deg F_q\ge1$. Hence it vanishes identically.
+
+For \eqref{eq:reduction}, the case $c\in Z$ is trivial. Otherwise put
+$\delta=\dist(c,Z)>0$. Taking absolute values in \eqref{eq:pf} and using
+$|c-x|\ge\delta$ gives $1/|F_q(c)|\le\delta^{-1}S_q$. This is \eqref{eq:reduction}.
+\end{proof}
+
+It remains to bound $S_q$. We do so root by root, through the multiplier map of the
+component that each root is the center of.
+
+\subsection{The adjoint identity}
+
+\begin{lemma}[Period reduction]\label{lem:period}
+Let $x\in Z(F_q)$ have exact period $m$ (so $m\mid q$). Then $F_q'(x)=F_m'(x)$.
+\end{lemma}
+
+\begin{proof}
+Write $q=m+n$ with $n\ge0$ a multiple of $m$. Then $F_q(c)=f_c^{\,m}(f_c^{\,n}(0))=\Phi_m(c,F_n(c))$,
+so
+\[
+F_q'(c)=(\partial_c\Phi_m)(c,F_n(c))+(\partial_z\Phi_m)(c,F_n(c))\,F_n'(c).
+\]
+At $c=x$ we have $F_n(x)=0$, because $m\mid n$ (for $n=0$ use $F_0=0$). Moreover
+$(\partial_z\Phi_m)(x,0)=2^m\prod_{j=0}^{m-1}f_x^{\,j}(0)=0$, because the factor $j=0$
+is $0$: the critical point has zero spatial derivative. Finally
+$(\partial_c\Phi_m)(c,0)=\frac{d}{dc}\Phi_m(c,0)=F_m'(c)$. Hence $F_q'(x)=F_m'(x)$.
+\end{proof}
+
+\begin{proposition}[Adjoint identity]\label{prop:adjoint}
+Let $x$ be a root of $F_m$ of exact period $m$, and set
+\[
+T_m(x)=2^m\prod_{j=1}^{m-1}F_j(x).
+\]
+Then $T_m(x)\neq0$, $\psi_x'(0)\neq0$, and
+\begin{equation}\label{eq:adjoint}
+\frac{1}{F_m'(x)}=T_m(x)\,\psi_x'(0).
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+First, $T_m(x)\neq0$ because $F_j(x)\neq0$ for $1\le j<m$ (exact period $m$), and
+$F_m'(x)\ne0$ by Lemma~\ref{lem:simple}.
+
+Next we find a holomorphic family of periodic points near the center. Let
+$G(c,z)=\Phi_m(c,z)-z$. Then $\partial_cG(x,0)=F_m'(x)$ and
+$\partial_zG(x,0)=(\partial_z\Phi_m)(x,0)-1=-1$. By the implicit function theorem there
+are
+\begin{itemize}
+\item a connected neighbourhood $U$ of $x$, and
+\item a holomorphic $z\colon U\to\C$ with $z(x)=0$, $G(c,z(c))=0$ and
+$z'(x)=-\partial_cG(x,0)/\partial_zG(x,0)=F_m'(x)$.
+\end{itemize}
+Put $\lambda(c)=(\partial_z\Phi_m)(c,z(c))$. Then $\lambda$ is holomorphic and
+$\lambda(x)=0$.
+
+We now identify $\lambda$ with $\rho_{W_x}$ near $x$. Shrinking $U$, we may assume:
+\begin{itemize}
+\item $|\lambda|<1$ on $U$, so $z(c)$ is an attracting periodic point of $f_c$ of period
+dividing $m$;
+\item for $0\le j<m$, the point $f_c^{\,j}(z(c))$ is close to $F_j(x)$.
+\end{itemize}
+The points $F_0(x)=0,F_1(x),\dots,F_{m-1}(x)$ are pairwise distinct, so the period of
+$z(c)$ is exactly $m$. Since $f_c$ has at most one attracting cycle, this cycle is the
+attracting cycle of $f_c$. Hence $U\subset W_x$ and $\rho_{W_x}=\lambda$ on $U$.
+
+We compute $\lambda'(x)$. Write
+\[
+\lambda(c)=2^m\,z(c)\prod_{j=1}^{m-1}f_c^{\,j}(z(c)).
+\]
+Differentiate at $c=x$. Because $z(x)=0$, only the term in which the factor $z(c)$ is
+differentiated survives, and $f_x^{\,j}(0)=F_j(x)$. So
+\[
+\rho_{W_x}'(x)=\lambda'(x)=2^m\,z'(x)\prod_{j=1}^{m-1}F_j(x)=F_m'(x)\,T_m(x)\neq0 .
+\]
+Since $\psi_x\circ\rho_{W_x}=\mathrm{id}$ near $x$ and $\rho_{W_x}(x)=0$, we get
+$\psi_x'(0)\,\rho_{W_x}'(x)=1$, which is \eqref{eq:adjoint}.
+\end{proof}
+
+\begin{remark}\label{rem:jacobian}
+The same computation shows that the Jacobian determinant of
+\[
+(c,z)\longmapsto\bigl(f_c^{\,m}(z)-z,\ \partial_zf_c^{\,m}(z)\bigr)
+\]
+at $(x,0)$ equals $F_m'(x)T_m(x)$, up to a sign that depends on the ordering of the
+coordinates. In particular it is nonzero. Section~4 uses this to solve for the Taylor
+coefficients of $\psi_x$ order by order over $\QQ(x)$. The proof of \eqref{eq:adjoint}
+uses only that $\psi_x$ is a local inverse of $\rho_{W_x}$ at $x$. The global content of
+Fact~\ref{fact:DH} enters only in Lemma~\ref{lem:area}.
+\end{remark}
+
+\subsection{Orbit and area bounds}
+
+\begin{lemma}[Orbit factor]\label{lem:orbit}
+If $x\in Z(F_q)$ has exact period $m$, then $|T_m(x)|\le 2^{2m-1}\le2^{2q-1}$.
+\end{lemma}
+
+\begin{proof}
+The center $x$ lies in $W_x\subset\M$, so $|F_j(x)|\le2$ for all $j$ by
+Fact~\ref{fact:radius}. Therefore $|T_m(x)|\le2^m\cdot2^{m-1}$, and $m\le q$.
+\end{proof}
+
+\begin{lemma}[Area bound]\label{lem:area}
+For every $q\ge1$,
+\[
+\sum_{x\in Z(F_q)}|\psi_x'(0)|^2\le4 .
+\]
+\end{lemma}
+
+\begin{proof}
+Write $\psi_x(w)=\sum_{n\ge0}a_nw^n$. Since $\psi_x$ is injective and holomorphic on $\D$
+(Fact~\ref{fact:DH}), the classical area formula gives
+\[
+\mathrm{Area}(W_x)=\pi\sum_{n\ge1}n|a_n|^2\ge\pi|a_1|^2=\pi|\psi_x'(0)|^2 .
+\]
+The components $W_x$, $x\in Z(F_q)$, are pairwise disjoint (Notation~\ref{not:psi}) and
+contained in $\M\subset\overline D(0,2)$ (Fact~\ref{fact:radius}). Summing over $x$
+therefore gives $\pi\sum_x|\psi_x'(0)|^2\le4\pi$.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:adjoint}}
+
+Let $x\in Z(F_q)$ and let $m=m(x)$ be its exact period. By Lemma~\ref{lem:period} and
+Proposition~\ref{prop:adjoint},
+\[
+\frac{1}{|F_q'(x)|}=\frac{1}{|F_m'(x)|}=|T_m(x)|\,|\psi_x'(0)| .
+\]
+We sum over $Z(F_q)$, which has $2^{q-1}$ elements by Lemma~\ref{lem:simple}. Then we
+apply Lemma~\ref{lem:orbit}, the Cauchy--Schwarz inequality and Lemma~\ref{lem:area}:
+\[
+S_q=\sum_{x\in Z(F_q)}\frac{1}{|F_q'(x)|}
+\le 2^{2q-1}\sum_{x\in Z(F_q)}|\psi_x'(0)|
+\le 2^{2q-1}\bigl(2^{q-1}\bigr)^{1/2}\Bigl(\sum_{x\in Z(F_q)}|\psi_x'(0)|^2\Bigr)^{1/2}
+\le 2^{2q-1}\,2^{(q-1)/2}\,2 .
+\]
+The exponent is $(2q-1)+\tfrac{q-1}{2}+1=\tfrac{5q-1}{2}$, which proves~(1). Part~(2)
+follows from (1) and \eqref{eq:reduction}. It is trivial when $c$ is itself a root.
+\qed
+
+\begin{proposition}[Root in a disc]\label{cor:disc}
+Let $q\ge1$, $c\in\C$ and $\varrho>0$. If $|F_q(c)|\le2^{-(5q-1)/2}\,\varrho$, then the
+closed disc $\overline D(c,\varrho)$ contains a root of $F_q$.
+\end{proposition}
+
+\begin{proof}
+Immediate from Theorem~\ref{thm:adjoint}(2).
+\end{proof}
+
+\subsection{Scope, constants, and relation to the literature}
+
+\begin{remark}[What the bound does not say]\label{rem:scope}
+Theorem~\ref{thm:adjoint}(2) bounds the distance from \emph{above}. It guarantees that
+some root of $F_q$ lies within $2^{(5q-1)/2}|F_q(c)|$ of $c$. That root need not have exact
+period $q$: it may be a root of $F_m$ for a proper divisor $m$ of $q$. Even when it has
+exact period $q$, it need not be a designated center such as the satellite center $x_t$
+of Fact~\ref{fact:satellite}. The identity of a nearby root has to be certified separately.
+This is the role of the one-fibre certificate of Section~4. The theorem provides no lower
+bound on $|F_q(c)|$ in terms of the distance, and none is claimed.
+\end{remark}
+
+\begin{remark}[Constants]\label{rem:constants}
+The constant $2^{(5q-1)/2}$ is crude. It loses in three places:
+\begin{itemize}
+\item the uniform orbit bound $|F_j(x)|\le2$ in Lemma~\ref{lem:orbit};
+\item the Cauchy--Schwarz step, which is sharp only if all $|\psi_x'(0)|$ are equal;
+\item the comparison of $\sum_x\mathrm{Area}(W_x)$ with the area $4\pi$ of
+$\overline D(0,2)$.
+\end{itemize}
+Replacing $4\pi$ by the area of $\M$ improves the constant only by a bounded factor. We
+do not optimise the constant here; sharpening is discussed in Section~5.
+\end{remark}
+
+\begin{remark}[Relation to the literature]\label{rem:literature}
+Levin's work on multipliers of periodic orbits \cite{Lev-mult} (arXiv:math/0702011)
+contains, in \S3.2, an identity (eq.~(10) there) for the logarithmic derivative
+$\rho'/\rho$ of the multiplier. As far as we can tell, it is not the intermediate
+identity \eqref{eq:adjoint}, which expresses $1/F_m'(x)$ at a center through $\psi_x'(0)$
+and the explicit orbit factor $T_m(x)$.
+
+Levin's earlier paper in Fund.\ Math.\ 171 (2002) \cite{Lev-FM02} studies sums of the
+form $\sum1/(f^n)'(c)$. It may well contain \eqref{eq:adjoint} or
+Theorem~\ref{thm:adjoint}, or a closely related statement. We were not able to consult
+its full text and have not checked it. We have not found this identity, or the resulting
+residue--distance bound, stated in this form in the literature we could consult, and we
+make no claim of priority.
+\end{remark}
+
+\begin{remark}[Formalization status]\label{rem:formal3}
+Nothing in this section is formalized. Lemma~\ref{lem:simple},
+Proposition~\ref{prop:adjoint} and Theorem~\ref{thm:adjoint} are proved on paper only.
+They rely on Facts~\ref{fact:radius} and~\ref{fact:DH}, which are cited, not proved. The
+Lean development described in Section~7 covers only the closing lemmas of Section~4
+(an intermediate-value gap lemma and a product-separation lemma).
+\end{remark}
+
+\section{Explicit certificates and the main theorem}\label{sec:cert}
+
+This section contains the main result. For a marked parent center, a marked internal angle and an algebraic candidate root, we give a finite certificate that decides whether the candidate is the center of the designated satellite child. The certificate uses only finitely many Taylor coefficients of two multiplier inverse maps at their centers. It needs no path along which a root is tracked, no prior knowledge of the bifurcation point, and no previously marked sample of the child branch. The truncation order is fixed in advance from the period and the angle.
+
+The test compares two quantities. The first is the parent's multiplier inverse map, evaluated at a rotated radius $\zeta s$. The second is the candidate's multiplier inverse map, evaluated at $s^k$. Both are parameters at which some periodic orbit of exact period dividing $q=pk$ has $q$-th iterate multiplier $s^k$. So one integer polynomial controls the errors on both sides. The phase that the $k$-th power forgets is kept by the evaluation point $\zeta s$.
+
+Theorem~A is an \emph{equivalence criterion}. The test has upper-bound form ($<4d$), with a built-in gap. It is \emph{not} a lower bound of the form $\dist(c,\cdot)\ge r(\mathcal C)$, and it says nothing about where an arbitrary parameter lies relative to the certified center.
+
+\subsection{Notation and the two classical inputs}\label{subsec:cert-notation}
+
+As before, $f_c(z)=z^2+c$ and $F_m(c)=f_c^{m}(0)$. For a center $x$ of exact period $m$, $H_x$ is the hyperbolic component with center $x$, and
+\[
+\psi_x:\D\to H_x,\qquad \psi_x(0)=x,
+\]
+is the inverse of its multiplier map. We put
+\[
+T_m(x)=2^m\prod_{j=1}^{m-1}F_j(x).
+\]
+Since $H_x\subset\M\subset\overline{\D(0,2)}$, we have $|\psi_x|\le 2$ on $\D$. By the Cauchy estimates, every Taylor coefficient of $\psi_x$ at $0$ has modulus at most $2$. We write
+\[
+S_x^N(w)=\sum_{n=0}^{N}\frac{\psi_x^{(n)}(0)}{n!}\,w^n
+\]
+for the Taylor truncation of order $N$.
+
+Two classical results on the quadratic family are used. We recall them from Section~\ref{sec:prelim}; they are cited and not formalized.
+
+\begin{fact}[Multiplier map]\label{fact:mult}
+For every center $x$, the multiplier map $H_x\to\D$ is biholomorphic. Its inverse is $\psi_x$.
+\end{fact}
+
+\begin{fact}[Uniqueness of satellite bifurcation]\label{fact:sat}
+Let $a$ be a center of exact period $p$, let $\theta=j/k$ with $k\ge 2$ in lowest terms, let $\zeta=e^{2\pi i\theta}$, and let $q=pk$. The satellite bifurcation point of $H_a$ at internal angle $\theta$ is the radial limit $\lim_{s\uparrow1}\psi_a(\zeta s)$. It is the unique point that is the multiplier-$(+1)$ root point $\lim_{t\uparrow 1}\psi_x(t)$ of a component $H_x$ of exact period $q$.
+\end{fact}
+
+Fact~\ref{fact:sat} gives geometric uniqueness only. It does not say which root of $F_q$ is the center of that child. Supplying this information is the purpose of the certificate. We write $u=(a,\theta)$ for the marked satellite edge and $z_u$ for the center of the child component attached to $H_a$ at internal angle $\theta$.
+
+\subsection{The common equation}\label{subsec:common}
+
+Fix $q\ge 1$ and set
+\[
+M(c,t)=\Res_z\!\big(f_c^{q}(z)-z,\ \partial_z f_c^{q}(z)-t\big)=\sum_{i,j}m_{ij}\,c^i t^j\in\Z[c,t],
+\qquad Q(c)=M(c,1).
+\]
+Write $D=\deg Q$ and
+\[
+L=\sum_{i,j} j\,|m_{ij}|\,2^i.
+\]
+
+\begin{lemma}\label{lem:Qnonzero}
+$Q\not\equiv0$.
+\end{lemma}
+
+\begin{proof}
+At $c=0$ we have $f_0^{q}(z)=z^{2^q}$. Its fixed points have multipliers $0$ (at $z=0$) and $2^q$ (at the roots of $z^{2^q-1}=1$). Neither multiplier equals $1$, so $M(0,1)\ne0$.
+\end{proof}
+
+\begin{lemma}[Both curves solve the same equation]\label{lem:samecurve}
+In the setting of Fact~\ref{fact:sat}, let $r$ be a center of exact period $q$. For $0\le s<1$ put
+\[
+A(s)=\psi_a(\zeta s),\qquad B_r(s)=\psi_r(s^k).
+\]
+Then $M(A(s),s^k)=0$, $M(B_r(s),s^k)=0$, $|A(s)|\le 2$ and $|B_r(s)|\le2$.
+\end{lemma}
+
+\begin{proof}
+At $c=A(s)$, the attracting cycle of $f_c$ has exact period $p$ and multiplier $\zeta s$. Each of its points is fixed by $f_c^{q}$. Since the orbit is traversed $k$ times, the $q$-th iterate multiplier at such a point is $(\zeta s)^k=s^k$. At $c=B_r(s)$, the cycle of exact period $q$ has multiplier $s^k$ by definition of $\psi_r$. In both cases $f_c^q(z)-z$ and $\partial_zf_c^q(z)-s^k$ have a common root, so the resultant vanishes. The bounds $|c|\le 2$ hold because $c\in\M$.
+\end{proof}
+
+\begin{remark}
+The value $s^k$ forgets the phase of $\zeta$, but the evaluation point $\zeta s$ keeps it. The curves $A$ built from the conjugate primitive roots $\zeta'\neq\zeta$ end at the other satellite roots of $H_a$. This is how the certificate separates conjugate child branches while using one integer polynomial $M$ for all of them.
+\end{remark}
+
+\subsection{Certificate data}\label{subsec:data}
+
+\begin{definition}[Satellite certificate data]\label{def:cert}
+A \emph{satellite certificate datum} consists of:
+\begin{enumerate}
+\item a marked parent center $a$ of exact period $p$;
+\item a primitive $k$-th root of unity $\zeta=e^{2\pi i\theta}$ with $k\ge2$, corresponding to the designated internal angle $\theta=j/k$ in lowest terms; we set $q=pk$;
+\item a candidate root $r$ of $F_q$ of \emph{exact} period $q$, that is, $F_q(r)=0$ and $F_j(r)\ne0$ for every proper divisor $j\mid q$;
+\item a rational number $0<d<1/2$ such that distinct roots of $Q$ are pairwise more than $8d$ apart;
+\item a rational number $0<\sigma<1$ with
+\[
+qL(1-\sigma)<d^{D};
+\]
+\item an integer $N\ge0$ with
+\[
+\frac{2\sigma^{N+1}}{1-\sigma}<\frac d2;
+\]
+\item the truncated jets $S_a^N$ and $S_r^N$.
+\end{enumerate}
+The \emph{test value} is
+\[
+y=\big|S_a^N(\zeta\sigma)-S_r^N(\sigma^k)\big|.
+\]
+\end{definition}
+
+The constants in (4)--(6) depend only on $q$, and hence only on $(p,\zeta)$. They are fixed before any candidate is examined. Item (4) needs only root separation for the square-free part of $Q$. We do \emph{not} require the bifurcation point to be a simple root of $Q$. Since $Q\not\equiv0$ (Lemma~\ref{lem:Qnonzero}), admissible $d$, $\sigma$ and $N$ always exist.
+
+\begin{lemma}[Jets from finite data at the center]\label{lem:jets}
+Let $x$ be a center of exact period $m$. The Taylor coefficients of $\psi_x$ at $0$ are obtained order by order by solving the system
+\[
+f_c^{m}(z)=z,\qquad \partial_z f_c^{m}(z)=\lambda
+\]
+for power series $(c(\lambda),z(\lambda))$ with $(c(0),z(0))=(x,0)$. At each order the unknowns satisfy a linear system over $\QQ(x)$.
+\end{lemma}
+
+\begin{proof}
+Up to sign, the Jacobian determinant of the system with respect to $(c,z)$ at $(x,0)$ is $F_m'(x)\,T_m(x)$:
+\begin{itemize}
+\item the derivative of $f_c^m(z)-z$ in $z$ at $z=0$ is $-1$, and in $c$ it is $F_m'(x)$;
+\item the derivative of $\partial_zf_c^m(z)$ in $c$ at $z=0$ vanishes;
+\item its derivative in $z$ at $z=0$ is $T_m(x)$.
+\end{itemize}
+We have $T_m(x)\ne0$ because $F_j(x)\ne0$ for $1\le j<m$. As a polynomial in $c$, $F_m$ is monic, and $F_m'=2F_{m-1}F_{m-1}'+1\equiv1\bmod 2$. Hence $F_m$ has no repeated roots and $F_m'(x)\ne0$.
+
+By the implicit function theorem, the system has a unique analytic solution near $(x,0)$. By Fact~\ref{fact:mult}, its $c$-component is $\psi_x$. Each successive coefficient is the solution of a linear system whose matrix is the invertible Jacobian, with entries in $\QQ(x)$.
+\end{proof}
+
+Starting from the center $0$ of the main cardioid, each certified child can serve as the marked parent of the next edge. So the procedure can be iterated along any finite standard satellite word. Compared with continuation methods, the certificate needs \emph{no} marked sample of the child branch, not even the first one. The cost is that $N$ may be very large.
+
+\subsection{The main theorem}\label{subsec:main}
+
+\begin{thmA}[Path-free certificate for satellite centers]
+Let $(a,p,\zeta,k,q,r,d,\sigma,N)$ be a satellite certificate datum as in Definition~\ref{def:cert}, and let $z_u$ be the center of the satellite child of $H_a$ at the internal angle determined by $\zeta$. Then
+\[
+\boxed{\quad r=z_u\ \Longleftrightarrow\ \big|S_a^N(\zeta\sigma)-S_r^N(\sigma^k)\big|<4d.\quad}
+\]
+Moreover, the test value is $<3d$ if $r=z_u$ and $>5d$ if $r\ne z_u$.
+\end{thmA}
+
+Because of the gap between $3d$ and $5d$, any enclosure of the test value of radius less than $d$ decides the criterion.
+
+\subsection{The one-fiber gate}\label{subsec:onefiber}
+
+The argument ends with an elementary intermediate-value lemma about a real function of one real variable. We state it hypothesis by hypothesis as in the Lean file. The Lean variable \lean{a} is the left endpoint of the interval; in the application it is $\sigma$, not the parent center.
+
+\begin{lemma}[\lean{SatelliteFiberGate.oneFiber}]\label{lem:onefiber}
+Let $\tau,d,y\in\mathbb R$ and $g:\mathbb R\to\mathbb R$ satisfy:
+\begin{itemize}
+\item[\lean{(ha)}] $\tau\le1$;
+\item[\lean{(hd)}] $0<d$;
+\item[\lean{(hc)}] $g$ is continuous on $[\tau,1]$;
+\item[\lean{(gap)}] for all $t\in[\tau,1]$, $g(t)<2d$ or $6d<g(t)$;
+\item[\lean{(endpoint)}] $g(1)<2d\Rightarrow g(1)=0$;
+\item[\lean{(err)}] $|y-g(\tau)|\le d$.
+\end{itemize}
+Then $y<4d\iff g(1)=0$.
+\end{lemma}
+
+\begin{proof}
+By \lean{(gap)}, $4d\notin g([\tau,1])$. Suppose $y<4d$. Then $g(\tau)\le y+d<5d$, so $g(\tau)<2d$ by \lean{(gap)}. If $g(1)>6d$, the intermediate value theorem would put $4d\in[g(\tau),g(1)]\subset g([\tau,1])$, which is impossible. So $g(1)<2d$, and \lean{(endpoint)} gives $g(1)=0$.
+
+Conversely, suppose $g(1)=0$. If $g(\tau)<2d$, then $y\le g(\tau)+d<3d<4d$. If $g(\tau)>6d$, then $4d\in[g(1),g(\tau)]\subset g([\tau,1])$, again impossible.
+\end{proof}
+
+The proof also gives the margins: $y<3d$ in the accepting case, and $y\ge g(\tau)-d>5d$ in the rejecting case.
+
+\subsection{Proof of Theorem A}\label{subsec:proofA}
+
+\emph{Step 1 (common equation).} By Lemma~\ref{lem:samecurve}, the parameters $c=A(s)$ and $c=B_r(s)$ both satisfy $M(c,s^k)=0$ and $|c|\le 2$ for $0\le s<1$.
+
+\emph{Step 2 (error fixed by $q$).} Let $\sigma\le s<1$ and let $c\in\{A(s),B_r(s)\}$. Since $M(c,s^k)=0$, $|c|\le2$, and $1-x^j\le j(1-x)$ for $x\in[0,1]$,
+\[
+|Q(c)|=|M(c,1)-M(c,s^k)|\le\sum_{i,j}|m_{ij}|\,2^i\,(1-s^{kj})\le L(1-s^k)\le kL(1-s)\le qL(1-\sigma)<d^{D}.
+\]
+Write $Q=\ell\prod_{i=1}^{D}(c-\rho_i)$, listing roots with multiplicity. The leading coefficient $\ell$ is a nonzero integer, so $|\ell|\ge1$ and
+\[
+\Big(\min_i|c-\rho_i|\Big)^{D}\le|Q(c)|<d^{D}.
+\]
+Hence $c$ lies within distance $d$ of some root of $Q$. No simplicity of roots is used.
+
+\emph{Step 3 (one comparison).} The open disks of radius $d$ around the distinct roots of $Q$ are pairwise disjoint, since the roots are more than $8d$ apart. The curves $A$ and $B_r$ are continuous on $[\sigma,1)$ and, by Step~2, lie in the union of these disks. Being connected, each curve stays in a single disk, centred at $\rho_A$ and at $\rho_B$ respectively. As $s\uparrow1$, $|Q(A(s))|\le L(1-s^k)\to0$, so every accumulation point of $A(s)$ is a root of $Q$ in the closed disk $\overline{\D(\rho_A,d)}$. That disk contains no root other than $\rho_A$, so $A(s)\to\rho_A$. In the same way, $B_r(s)\to\rho_B$.
+
+By Fact~\ref{fact:sat}, $\rho_A$ is the satellite bifurcation point of $H_a$ at angle $\theta$, and $\rho_B$ is the multiplier-$(+1)$ root point of $H_r$. Since $r$ has exact period $q$, the uniqueness in Fact~\ref{fact:sat} gives
+\[
+\rho_A=\rho_B\iff r=z_u.
+\]
+
+Define $g(t)=|A(t)-B_r(t)|$ for $t\in[\sigma,1)$ and $g(1)=|\rho_A-\rho_B|$. Then $g$ is continuous on $[\sigma,1]$. For $t<1$:
+\begin{itemize}
+\item if $\rho_A=\rho_B$, then $g(t)<2d$;
+\item if $\rho_A\ne\rho_B$, then $g(t)\ge|\rho_A-\rho_B|-2d>6d$.
+\end{itemize}
+Also $g(1)\in\{0\}\cup(8d,\infty)$. So hypotheses \lean{(hc)}, \lean{(gap)} and \lean{(endpoint)} of Lemma~\ref{lem:onefiber} hold with $\tau=\sigma$.
+
+\emph{Step 4 (Taylor truncation).} The Taylor coefficients of $\psi_a$ and $\psi_r$ have modulus at most $2$, and $|\zeta\sigma|=\sigma$, $|\sigma^k|\le\sigma$. Hence each truncation error is at most
+\[
+\sum_{n>N}2\sigma^n=\frac{2\sigma^{N+1}}{1-\sigma}<\frac d2.
+\]
+Therefore
+\[
+|y-g(\sigma)|\le|S_a^N(\zeta\sigma)-A(\sigma)|+|S_r^N(\sigma^k)-B_r(\sigma)|<d,
+\]
+which is hypothesis \lean{(err)}. Lemma~\ref{lem:onefiber} gives $y<4d\iff g(1)=0\iff r=z_u$, together with the margins $3d$ and $5d$.
+\qed
+
+\subsection{The endpoint variant}\label{subsec:endpoint}
+
+A second form of the certificate computes the endpoint of each center separately and then compares the endpoints exactly. Its advantage is that all candidates of the same period and the same angle use one finite jet order. We only sketch it.
+
+Fix $m\ge1$ and a root of unity $\xi$. Put
+\[
+R_m(c,X)=\Res_z\!\big(f_c^{m}(z)-z,\ (f_c^{m})'(z)-X\big)=\sum_{j,l}R_{jl}\,c^jX^l .
+\]
+Factor $R_m(c,\xi)=\alpha\prod_{i=1}^{\delta}(c-\rho_i)$, keeping multiplicities. This polynomial is not identically zero. At $c=10$, every point of modulus at most $1$ escapes, so every periodic multiplier has modulus greater than $1$, and $R_m(10,\xi)\ne0$.
+
+Choose a rational $e>0$ such that distinct root values are more than $4e$ apart. Put $L_m=\sum_{j,l}l\,|R_{jl}|\,2^j$, and choose a rational $0<s<1$ and an integer $N$ with
+\[
+L_m(1-s)<|\alpha|\,e^{\delta},\qquad \frac{2s^{N+1}}{1-s}<e .
+\]
+These constants depend only on $(m,\xi)$.
+
+\begin{proposition}[Finite-order endpoint]\label{prop:endpoint}
+Let $r$ be a center of exact period $m$, and let
+\[
+U=\{X:\ |X|<1,\ |X-\xi|\le1-s\}.
+\]
+Then the limit $\omega(r,\xi)=\lim_{X\to\xi,\,X\in U}\psi_r(X)$ exists and is a root of $R_m(\cdot,\xi)$. It is the unique distinct root value within distance $<2e$ of $S_r^N(s\xi)$.
+\end{proposition}
+
+\begin{proof}[Sketch]
+Let $X\in U$ and $C=\psi_r(X)$. Then $R_m(C,X)=0$ and $|C|\le2$, so
+\[
+\min_i|C-\rho_i|^{\delta}\le\Big|\frac{R_m(C,\xi)}{\alpha}\Big|\le\frac{L_m|X-\xi|}{|\alpha|}<e^{\delta}.
+\]
+The set $U$ is connected, so $\psi_r(U)$ lies in a single $e$-disk. As $X\to\xi$, $\psi_r(X)$ tends to the centre $\omega(r,\xi)$ of that disk, by the accumulation argument of Step~3.
+
+Since $|S_r^N(s\xi)-\psi_r(s\xi)|<e$, the endpoint lies within $2e$ of the truncation. Conversely, suppose $b$ is a root value within $2e$ of $S_r^N(s\xi)$. Lemma~\ref{lem:m12} below, applied with $x=\psi_r(s\xi)$ and $j=S_r^N(s\xi)$, shows $|\psi_r(s\xi)-b|<e$. Then $b$ is the centre of the unique $e$-disk containing $\psi_r(U)$, so $b=\omega(r,\xi)$.
+\end{proof}
+
+By Fact~\ref{fact:sat}, the center $z_u$ of the child of $a$ at internal angle $\theta=j/k$ (with $k>1$ and $\zeta=e^{2\pi i\theta}$) is exactly the root $r$ of $F_q$, $q=pk$, of exact period $q$ that satisfies
+\[
+\omega(r,1)=\omega(a,\zeta).
+\]
+All candidates of exact period $q$ use the same order $N=N(q,1)$, and the parent uses $N(p,\zeta)$. Applying the test edge by edge identifies any finite suffix of a satellite word. It is not assumed beforehand that a candidate is a satellite.
+
+\begin{lemma}[\lean{m12\_endpoint\_cert}]\label{lem:m12}
+Let $X$ be a metric space, $s$ a finite index set, $a:s\to X$, $x,j,b\in X$ and $e\in\mathbb R$ satisfy:
+\begin{itemize}
+\item[\lean{(he)}] $0\le e$;
+\item[\lean{(hj)}] $\dist(x,j)<e$;
+\item[\lean{(hb)}] $\dist(j,b)<2e$;
+\item[\lean{(sep)}] for all $i\in s$ with $a_i\ne b$, $4e\le\dist(a_i,b)$;
+\item[\lean{(h)}] $\prod_{i\in s}\dist(x,a_i)<e^{\#s}$.
+\end{itemize}
+Then $\dist(x,b)<e$.
+\end{lemma}
+
+\begin{proof}
+Suppose $\dist(x,b)\ge e$. If $a_i=b$, then $\dist(x,a_i)\ge e$. If $a_i\ne b$, then
+\[
+\dist(x,a_i)\ge\dist(a_i,b)-\dist(j,b)-\dist(x,j)>4e-2e-e=e.
+\]
+Hence $\prod_{i\in s}\dist(x,a_i)\ge e^{\#s}$, contradicting \lean{(h)}.
+\end{proof}
+
+In the application, $a_i$ runs over the roots $\rho_i$ with multiplicity, so $\#s=\delta$. Hypothesis \lean{(h)} is the resultant estimate above.
+
+\subsection{The formalized closing lemmas}\label{subsec:formal}
+
+Lemmas~\ref{lem:onefiber} and~\ref{lem:m12} are the only parts of this section that are formalized in Lean~4 with Mathlib.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean theorem & File & Role \\
+\midrule
+\lean{SatelliteFiberGate.oneFiber} & \lean{SatelliteFiberGate.lean} & intermediate-value gate (Theorem A, Step 4)\\
+\lean{m12\_endpoint\_cert} & \lean{M12Endpoint.lean} & product separation (Proposition~\ref{prop:endpoint})\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\emph{Formal requirements.} Each file needs only \lean{import Mathlib} and contains no \lean{sorry}, \lean{axiom}, \lean{native\_decide} or \lean{admit}. The permitted axioms are \lean{propext}, \lean{Classical.choice} and \lean{Quot.sound}.
+
+\noindent\emph{Audit status.} The build and the \lean{\#print axioms} audit on the release commit are still to be done. We do not claim them here; they belong to the formalization section.
+
+\noindent\emph{Not formalized.} The following are proved on paper or cited:
+\begin{itemize}
+\item Facts~\ref{fact:mult} and~\ref{fact:sat};
+\item Lemma~\ref{lem:Qnonzero};
+\item the resultant and coefficient estimates of Step~2 and Proposition~\ref{prop:endpoint};
+\item root separation;
+\item existence of the endpoints;
+\item the Taylor tail bounds;
+\item the jet computation of Lemma~\ref{lem:jets};
+\item checking that the hypotheses of the two Lean lemmas hold for the concrete functions $g$ and the points $x$, $j$, $b$.
+\end{itemize}
+
+\subsection{Scope and relation to the residue--distance bound}\label{subsec:cert-scope}
+
+Theorem~A decides the identity of a center. It is not a lower bound $\dist(c,\cdot)\ge r(\mathcal C)$.
+
+Theorem~\ref{thm:adjoint} goes in a complementary direction. It is an upper bound, $\dist(c,Z(F_q))\le2^{(5q-1)/2}|F_q(c)|$: a small critical-return residue places some root of $F_q$ near $c$. It does not guarantee that this root is the designated one, nor even that it has exact period $q$. Theorem~A is the separate test that a nearby root must pass: exact period $q$, and $r=z_u$.
+
+Decidability of the membership question is known (Section~\ref{sec:prelim}). Angled internal addresses (Lau--Schleicher) distinguish hyperbolic components, but they go from a parameter to its address, not from an algebraic candidate to a branch decision. Roadmap methods of real algebraic geometry decide such questions in general. We have not found this certificate stated in this form, and we make no claim of priority. What we claim is only the explicit, path-free form, with the order $N$ fixed in advance from $(p,\zeta)$.
+
+\section{The distance bound and its sharpening}\label{sec:distance}
+
+This section restates the residue--distance bound and proves it in full from the adjoint lemma of Section~\ref{sec:adjoint}. It then explains why the truncation order produced by the certificate of Section~\ref{sec:cert} is far too large to use in practice, and sketches a sharpening that we have not carried out. Throughout, $F_q(c)=f_c^q(0)$ with $f_c(z)=z^2+c$, and $Z(F_q)\subset\C$ is the set of zeros of $F_q$. For a centre $x$ we write $\psi_x$ for the inverse multiplier map of its hyperbolic component, normalised by $\psi_x(0)=x$, as in \S\ref{subsec:cert-notation}.
+
+\subsection{Statement}\label{subsec:distance-statement}
+
+\begin{thmB}
+For every integer $q\ge 1$ and every $c\in\C$,
+\[
+\dist\bigl(c,Z(F_q)\bigr)\;\le\;2^{(5q-1)/2}\,\lvert F_q(c)\rvert .
+\]
+\end{thmB}
+
+This is an \emph{upper} bound on the distance from $c$ to the zero set. It is not a lower bound. Read in the useful direction, it says that if
+\[
+\lvert F_q(c)\rvert\le 2^{-(5q-1)/2}\rho ,
+\]
+then the closed disc $\overline{B}(c,\rho)$ contains at least one zero of $F_q$. We stress what the bound does \emph{not} say; see \S\ref{subsec:distance-scope}.
+
+\subsection{Three ingredients}\label{subsec:distance-ingredients}
+
+We collect the three facts used in the proof. The first two are recalled from Section~\ref{sec:adjoint} and given short proofs for completeness. The third is the area estimate of the same section.
+
+\begin{lemma}[Stabilisation of the parameter derivative]\label{lem:deriv-stab}
+Let $x\in Z(F_q)$ have exact period $m$, so that $m\mid q$. Then $F_q'(x)=F_m'(x)$.
+\end{lemma}
+
+\begin{proof}
+For $j\ge 2$ write $F_{jm}(c)=f_c^m\bigl(F_{(j-1)m}(c)\bigr)$. The chain rule gives
+\[
+F_{jm}'(c)=\bigl(\partial_c f_c^m\bigr)\bigl(F_{(j-1)m}(c)\bigr)+\bigl(\partial_z f_c^m\bigr)\bigl(F_{(j-1)m}(c)\bigr)\,F_{(j-1)m}'(c).
+\]
+At $c=x$ we have $F_{(j-1)m}(x)=0$. The orbit of $0$ under $f_x^m$ passes through the critical point, so $\partial_z f_x^m(0)=0$. Moreover $\partial_c f_c^m(0)\big|_{c=x}=F_m'(x)$. Hence $F_{jm}'(x)=F_m'(x)$, and induction on $j$ up to $j=q/m$ gives the claim.
+\end{proof}
+
+\begin{lemma}[Adjoint identity, Theorem~\ref{thm:adjoint}]\label{lem:adjoint-recall}
+Let $x$ be a centre of exact period $m$, and set $T_m(x)=2^m\prod_{j=1}^{m-1}F_j(x)$. Then $T_m(x)\neq 0$ and
+\[
+\frac{1}{F_m'(x)}=T_m(x)\,\psi_x'(0).
+\]
+\end{lemma}
+
+\begin{proof}[Sketch]
+Near $c=x$, let $z_0(c)$ be the periodic point of period $m$ that continues $z_0(x)=0$, and let $z_i(c)=f_c^i(z_0(c))$. Differentiating $f_c^m(z_0(c))=z_0(c)$ at $(x,0)$ gives $z_0'(x)=F_m'(x)$, because $\partial_z f_x^m(0)=0$.
+
+The multiplier is $\lambda(c)=2^m\prod_{i=0}^{m-1}z_i(c)$. When we differentiate this product at $c=x$, only the term in which $z_0$ is differentiated survives, because $z_0(x)=0$. Hence
+\[
+\lambda'(x)=2^m z_0'(x)\prod_{i=1}^{m-1}F_i(x)=F_m'(x)\,T_m(x).
+\]
+Since $\psi_x=\lambda^{-1}$ near $0$, we have $\psi_x'(0)=1/\lambda'(x)$, which is the identity. Moreover $T_m(x)\ne 0$ because $x$ has exact period $m$. The full argument, including the Jacobian formulation used for the higher-order jets, is in Section~\ref{sec:adjoint}.
+\end{proof}
+
+\begin{lemma}[Area bound]\label{lem:area-recall}
+$\displaystyle\sum_{x\in Z(F_q)}\lvert\psi_x'(0)\rvert^2\le 4$.
+\end{lemma}
+
+\begin{proof}
+Each $\psi_x:\D\to H_x$ is univalent. If $\psi_x(w)=\sum_n a_n w^n$, the area formula gives
+\[
+\mathrm{area}(H_x)=\pi\sum_{n\ge1}n\lvert a_n\rvert^2\ge\pi\lvert\psi_x'(0)\rvert^2 .
+\]
+Distinct centres lie in distinct, pairwise disjoint hyperbolic components. All of these components lie in the Mandelbrot set, which is contained in $\overline{B}(0,2)$. Summing the areas therefore gives $\pi\sum_x\lvert\psi_x'(0)\rvert^2\le 4\pi$.
+\end{proof}
+
+\subsection{Proof of Theorem B}\label{subsec:proofB}
+
+If $c\in Z(F_q)$ there is nothing to prove, so assume $F_q(c)\neq 0$. Put $\delta=\dist(c,Z(F_q))>0$.
+
+\emph{Step 1: partial fractions.} The polynomial $F_q$ is monic of degree $2^{q-1}$ with integer coefficients. Its derivative satisfies $F_q'\equiv 1\pmod 2$, so $F_q$ has only simple zeros (Section~\ref{sec:adjoint}) and $\#Z(F_q)=2^{q-1}$. Partial fractions give
+\[
+\frac{1}{F_q(c)}=\sum_{x\in Z(F_q)}\frac{1}{F_q'(x)\,(c-x)} .
+\]
+Taking absolute values and using $\lvert c-x\rvert\ge\delta$, we obtain
+\begin{equation}\label{eq:distB-step1}
+\delta\;\le\;\lvert F_q(c)\rvert\sum_{x\in Z(F_q)}\frac{1}{\lvert F_q'(x)\rvert}.
+\end{equation}
+
+\emph{Step 2: the adjoint identity.} Let $x\in Z(F_q)$ have exact period $m=m(x)\mid q$. Lemmas~\ref{lem:deriv-stab} and~\ref{lem:adjoint-recall} give
+\[
+\frac{1}{\lvert F_q'(x)\rvert}=\frac{1}{\lvert F_m'(x)\rvert}=\lvert T_m(x)\rvert\,\lvert\psi_x'(0)\rvert .
+\]
+Since $x$ lies in the Mandelbrot set, its critical orbit satisfies $\lvert F_j(x)\rvert\le 2$ for all $j$. Hence
+\[
+\lvert T_m(x)\rvert\le 2^m\cdot 2^{m-1}=2^{2m-1}\le 2^{2q-1}.
+\]
+
+\emph{Step 3: Cauchy--Schwarz and area.} By Cauchy--Schwarz and Lemma~\ref{lem:area-recall},
+\[
+\sum_{x\in Z(F_q)}\frac{1}{\lvert F_q'(x)\rvert}
+\le 2^{2q-1}\sum_{x}\lvert\psi_x'(0)\rvert
+\le 2^{2q-1}\bigl(\#Z(F_q)\bigr)^{1/2}\Bigl(\sum_x\lvert\psi_x'(0)\rvert^2\Bigr)^{1/2}
+\le 2^{2q-1}\cdot 2^{(q-1)/2}\cdot 2 .
+\]
+The exponent is $2q-1+\tfrac{q-1}{2}+1=\tfrac{5q-1}{2}$. Inserting this into \eqref{eq:distB-step1} proves Theorem~B. \qed
+
+\begin{remark}[Formal status]
+This proof is on paper only. The Lean development of \S\ref{subsec:formal} covers only the closing lemmas of the certificate. Those are the intermediate-value gate of \S\ref{subsec:onefiber} and the product-separation lemma of \S\ref{subsec:endpoint}. Lemmas~\ref{lem:deriv-stab}--\ref{lem:area-recall} and Theorem~B are not formalised. Their formalisation would need, among other things, the univalence of the multiplier map, which is cited, not proved, in this thesis.
+\end{remark}
+
+\begin{remark}[Priority]
+We have not found Theorem~B, or the chain \eqref{eq:distB-step1}--Step~3, stated in this form. Sums of the type $\sum 1/(f^n)'(c)$ are studied by Levin, and we were unable to consult that work in full. We make no claim of priority.
+\end{remark}
+
+\subsection{What the bound does and does not say}\label{subsec:distance-scope}
+
+Theorem~B guarantees that a small critical-return residual $\lvert F_q(c)\rvert$ places $c$ near \emph{some} zero of $F_q$. It does not say which one. In particular:
+\begin{enumerate}
+\item the zero it finds need not be the centre designated by a given internal angle;
+\item the zero need not have exact period $q$: every centre of period $m\mid q$ is a zero of $F_q$;
+\item the bound carries no information about the size of the set of parameters $c$ for which the nearby zero also passes the satellite gate of Theorem~A.
+\end{enumerate}
+
+So Theorem~B is a \emph{localisation} statement. Identification is a separate task. To use the two together, one first isolates the zero near $c$, which needs root separation for $F_q$. One then applies the exact-period filter and the one-fiber gate of \S\ref{subsec:onefiber} to that zero. Any statement that counts ``good'' parameters must count only zeros in the disc that pass the gate. We have no area lower bound for such events, and nothing in this section supplies one.
+
+\subsection{Where the constant is lost}\label{subsec:distance-loss}
+
+Three estimates in the proof are crude:
+\begin{itemize}
+\item bounding $\lvert T_m(x)\rvert$ by $2^{2q-1}$ uniformly, instead of by $2^{2m(x)-1}$;
+\item bounding the total area of the hyperbolic components of period dividing $q$ by the area of the disc of radius $2$;
+\item applying Cauchy--Schwarz to a sum that the case $q=2$ in \S\ref{subsec:q2} shows to be very unevenly distributed.
+\end{itemize}
+
+The first loss is mild. The second and third are structural. A per-period weighted version of Step~3 does not change the exponent $(5q-1)/2$, because the dominant contribution comes from the centres of exact period $q$. We do not pursue the constant further. The application in Section~\ref{sec:cert} needs only an explicit, a priori bound.
+
+\subsection{Sharpening the truncation order (future work)}\label{subsec:sharpen}
+
+The truncation order $N$ of the certificate (\S\ref{subsec:data}) is fixed a priori in two steps. First, one chooses a rational $\sigma<1$ such that
+\[
+qL(1-\sigma)<d^{D},
+\]
+where $D=\deg Q$, $L=\sum_{i,j}j\lvert m_{ij}\rvert 2^i$, and $d$ is a rational root-separation parameter for $Q(c)=M(c,1)$. Second, one chooses $N$ with $2\sigma^{N+1}/(1-\sigma)<d/2$. Up to logarithmic factors, $N$ is therefore at least of order
+\[
+\frac{1}{1-\sigma}\;\gtrsim\;\frac{qL}{d^{D}} .
+\]
+
+The factor $d^D$ comes from a global worst-case argument. The integer leading coefficient of $Q$ is at least $1$ in modulus, and $d<1$. So if $c$ were at distance at least $d$ from every zero of $Q$, we would have $\lvert Q(c)\rvert\ge d^D$. This argument treats every zero of $Q$ as if it could have multiplicity up to $D$. It never uses the local geometry at the satellite root point.
+
+The degree $D$ is large. The $2^{q-1}$ hyperbolic components of period dividing $q$ have pairwise distinct root points, and each root point is a zero of $Q$, so $D\ge 2^{q-1}$. Moreover $d$ is a root-separation quantity for a polynomial of that degree. In consequence, the a priori $N$ is astronomically large even for moderate $q$. The certificate is \emph{not} competitive with Newton-type centre finding or with the spider algorithm. We state this plainly: its value lies in its form, a single comparison at an order fixed in advance, not in its efficiency.
+
+The sharpening we propose, but have not carried out, replaces the global factor $d^D$ by local data at the satellite root point $c_0$:
+\begin{enumerate}
+\item \emph{Local multiplicity.} Let $\mu$ be the multiplicity of $c_0$ as a zero of $Q$. Suppose one has an explicit lower bound for $\lvert Q^{(\mu)}(c_0)\rvert/\mu!$ and for the distance from $c_0$ to the other zeros of $Q$. Then the condition $\lvert Q(c)\rvert<d^D$ can be replaced by a condition of the form $\lvert Q(c)\rvert<\kappa\,d^{\mu}$ with explicit $\kappa>0$. We expect $\mu$ to be bounded in terms of $k$ alone, but we have not proved this.
+\item \emph{Transversality.} More directly, one can avoid $Q$ altogether. One then needs quantitative continuity of $s\mapsto\psi_a(\zeta s)$ and $s\mapsto\psi_r(s^k)$ at $s=1$. For the parent, the period-$p$ cycle has multiplier $\zeta\ne 1$ at $c_0$, so it continues analytically near $c_0$. A quantitative lower bound for the derivative of the parent multiplier near $c_0$ would make $1-\sigma$ linear in $d$. The child side, where the multiplier tends to $1$, needs a separate argument.
+\end{enumerate}
+Either route would make $N$ polynomial in $1/d$ rather than in $d^{-D}$. It would not, by itself, make $d$ large, and so it would not make the certificate fast. Example~\ref{subsec:q2} shows that the worst case can be pessimistic even when $q=2$.
+
+\subsection{The case $q=2$}\label{subsec:q2}
+
+% The parent-disc/window example from an earlier draft (with its specific radii and
+% return data) is not reproduced: its numerical data are not part of the source material
+% for this chapter. The q = 2 discussion below uses only elementary exact computations.
+
+We illustrate Theorem~B and the certificate in the smallest satellite case: $p=1$, $a=0$, $k=2$, $\zeta=-1$, and $q=2$. All quantities below follow from elementary exact computations, which we record so that they can be checked by hand.
+
+\emph{The zero set and Theorem~B.} We have $F_2(c)=c^2+c=c(c+1)$, so $Z(F_2)=\{0,-1\}$. The centre $0$ has exact period $1$ and the centre $-1$ has exact period $2$. Since $F_2'(c)=2c+1$, we get $F_2'(0)=1$ and $F_2'(-1)=-1$. Partial fractions give
+\[
+\frac{1}{F_2(c)}=\frac1c-\frac1{c+1},
+\]
+so \eqref{eq:distB-step1} yields
+\[
+\dist(c,Z(F_2))\le 2\lvert F_2(c)\rvert .
+\]
+Theorem~B gives the constant $2^{9/2}$, which is larger by a factor $2^{5/2}$.
+
+\emph{The adjoint identity.} The inverse multiplier maps are
+\[
+\psi_0(w)=\tfrac w2-\tfrac{w^2}{4}\quad\text{(main cardioid)},\qquad
+\psi_{-1}(w)=-1+\tfrac w4\quad\text{(period-$2$ disc)}.
+\]
+Hence $\psi_0'(0)=1/2$ and $\psi_{-1}'(0)=1/4$. On the other side, $T_1(0)=2$ and $T_2(-1)=4F_1(-1)=-4$. Lemma~\ref{lem:adjoint-recall} checks out:
+\[
+T_1(0)\psi_0'(0)=1=1/F_1'(0),\qquad T_2(-1)\psi_{-1}'(-1\text{'s }0)=-1=1/F_2'(-1).
+\]
+The area sum is $\tfrac14+\tfrac1{16}=\tfrac5{16}$, compared with the bound $4$ of Lemma~\ref{lem:area-recall}. Together with $\lvert T_m\rvert\in\{2,4\}$ against the uniform bound $8$, this shows where the factor $2^{5/2}$ is lost.
+
+\emph{The common equation.} The polynomial $f_c^2(z)-z$ factors as $(z^2-z+c)(z^2+z+c+1)$. At a fixed point $z$ of $f_c$ we have $(f_c^2)'(z)=4z^2$. On the $2$-cycle, $(f_c^2)'=4(c+1)$. Taking the product over the four roots gives
+\[
+M(c,t)=\bigl(16c^2+8ct-4t+t^2\bigr)\bigl(4c+4-t\bigr)^2,
+\qquad
+Q(c)=M(c,1)=(4c-1)(4c+3)^3 .
+\]
+So $Z(Q)=\{1/4,-3/4\}$, $D=4$, and the satellite root $c_0=-3/4$ is a \emph{triple} zero of $Q$. One factor comes from the parent fixed point, whose multiplier is $\zeta=-1$ there, so the multiplier of $f_c^2$ at that point is $1$. The other two factors come from the colliding $2$-cycle. This is the smallest instance of why the certificate must not assume that the bifurcation point is a simple root.
+
+\emph{The two curves.} The parent curve is
+\[
+A(s)=\psi_0(-s)=-\tfrac s2-\tfrac{s^2}{4},
+\]
+the parameter whose fixed point has multiplier $-s$. The child curve is
+\[
+B_{-1}(s)=\psi_{-1}(s^2)=-1+\tfrac{s^2}{4}.
+\]
+Both satisfy $M(c,s^2)=0$, through the first and second factors respectively, and $A(1)=B_{-1}(1)=-3/4$. Exactly,
+\[
+\lvert A(s)-B_{-1}(s)\rvert=(1-s)\bigl(1+\tfrac s2\bigr),\qquad
+\lvert A(s)+\tfrac34\rvert=\tfrac{(1-s)(3+s)}{4}.
+\]
+The approach to the endpoint is therefore \emph{linear} in $1-s$. The global argument through $Q$ predicts much less. With $\lvert Q(c)\rvert\lesssim L(1-s^2)$ and a triple zero at $c_0$, it bounds $\lvert c+3/4\rvert$ only by a constant times $(1-s)^{1/3}$, and the generic recipe asks for $1-\sigma<d^{4}/(2L)$. The gap between these two behaviours is what \S\ref{subsec:sharpen} proposes to close.
+
+In this example the gate is degenerate. The only zero of $F_2$ of exact period $2$ is $-1$, and the Taylor series of $\psi_0$ and $\psi_{-1}$ terminate, so there is no truncation error once $N\ge 2$. The example illustrates the mechanism, not the power of the test.
+
+\section{Algorithm, complexity, and examples}\label{sec:algo}
+
+This section turns Theorem~A into an explicit procedure. It discusses the procedure's cost only qualitatively and compares its \emph{form} with two general methods from real algebraic geometry and numerical algebraic geometry. \textbf{No numerical experiments have been run for this thesis.} \S\ref{subsec:experiments} lists the experiments we plan and what we expect from them. It reports no results.
+
+\subsection{The certificate algorithm}\label{subsec:algorithm}
+
+\emph{Input:}
+\begin{itemize}
+\item a marked parent centre $a$ of exact period $p$, given exactly as a root of $F_p$ together with an isolating disc;
+\item a primitive $k$-th root of unity $\zeta$ with $k\ge 2$, encoding the internal angle;
+\item a candidate root $r$ of $F_q$, where $q=pk$, also given with an isolating disc.
+\end{itemize}
+
+\emph{Output:} \textsc{accept} if $r$ is the centre of the satellite child of the parent component at internal angle $\zeta$, and \textsc{reject} otherwise.
+
+\begin{enumerate}
+\item[(0)] \emph{Exact-period filter.} Check that $F_j(r)\ne 0$ for every proper divisor $j\mid q$. If this fails, \textsc{reject}.
+\item[(1)] \emph{The common equation.} Compute
+\[
+M(c,t)=\Res_z\bigl(f_c^q(z)-z,\ \partial_z f_c^q(z)-t\bigr)=\sum m_{ij}c^it^j
+\]
+and $Q(c)=M(c,1)$. The polynomial $Q$ is not identically zero (\S\ref{subsec:common}). Record $D=\deg Q$ and $L=\sum_{i,j}j\lvert m_{ij}\rvert 2^i$.
+\item[(2)] \emph{Separation.} Compute the squarefree part of $Q$ and isolate its roots. Choose a rational $0<d<1/2$ such that distinct roots of $Q$ are more than $8d$ apart.
+\item[(3)] \emph{Radius and order.} Choose a rational $0<\sigma<1$ with $qL(1-\sigma)<d^D$. Then choose the least integer $N$ with $2\sigma^{N+1}/(1-\sigma)<d/2$.
+\item[(4)] \emph{Jets.} Compute the Taylor coefficients up to order $N$ of $\psi_a$ at $0$ in $\QQ(a)$, and of $\psi_r$ at $0$ in $\QQ(r)$. At each order, solve the linear system obtained by differentiating
+\[
+f_c^m(z)=z,\qquad \partial_z f_c^m(z)=\lambda
+\]
+at $(c,z)=(x,0)$, with $m=p$ for $x=a$ and $m=q$ for $x=r$. Up to sign, its determinant is $F_m'(x)T_m(x)\ne 0$ (\S\ref{subsec:data}). This gives the truncations $S_a^N$ and $S_r^N$.
+\item[(5)] \emph{Single comparison.} Enclose $\Delta=\lvert S_a^N(\zeta\sigma)-S_r^N(\sigma^k)\rvert$ rigorously.
+\begin{itemize}
+\item If $\Delta<3d$, \textsc{accept}.
+\item If $\Delta>5d$, \textsc{reject}.
+\end{itemize}
+By Theorem~A and the one-fiber gate (\S\ref{subsec:onefiber}), the exact value always falls in one of these two ranges. An enclosure of radius less than $d$ therefore always decides.
+\end{enumerate}
+
+Steps (1)--(3) depend only on $q$. In particular, $N$ is fixed before any candidate is examined. It is the same for every candidate root $r$ and every angle $\zeta$ of order $k$, and no step selects a branch along a path. The endpoint variant (\S\ref{subsec:endpoint}) changes the procedure only slightly. For each candidate one computes, from a finite jet, the endpoint label $a(r,\xi)$ as the unique distinct root value within $2e$ of the truncated evaluation. Edges are then matched by the condition $a(r,1)=a(b,e^{2\pi i k/q})$. Iterating along an angled address identifies a finite satellite suffix edge by edge.
+
+\subsection{Arithmetic}\label{subsec:arith}
+
+Steps (0)--(4) are exact computations over $\QQ$ and over the number fields $\QQ(a)$ and $\QQ(r)$. Only step (5) requires approximation, and only one evaluation with an error budget of $d$. The margin between $3d$ and $5d$ is built into the certificate. The final comparison is therefore robust to any enclosure method, for example ball or interval arithmetic, whose radius is below $d$. No step requires an a posteriori estimate whose size is unknown in advance.
+
+\subsection{Complexity: a qualitative discussion}\label{subsec:complexity}
+
+We do not give a bit-complexity bound. Qualitatively, the cost is dominated by three items.
+\begin{enumerate}
+\item \emph{The resultant $M$.} The degree of $f_c^q(z)-z$ in $z$ is $2^q$, so $D$ and the height of $M$ grow at least exponentially in $q$. By the remark in \S\ref{subsec:sharpen}, $D\ge 2^{q-1}$.
+\item \emph{Root separation for $Q$.} The parameter $d$ is a root-separation quantity for a polynomial of degree $D$. Generic separation bounds are exponentially small in $D$.
+\item \emph{The jets.} Step (4) needs $N+1$ coefficients in number fields of degree up to $2^{q-1}$, and step (3) makes $N$ at least of order $qL\,d^{-D}$.
+\end{enumerate}
+Item (3) is decisive: with the present choice of $\sigma$, the procedure is not practical beyond the smallest periods. The sharpening of \S\ref{subsec:sharpen} targets exactly this item. Items (1) and (2) would remain.
+
+\subsection{Comparison with roadmaps and certified homotopy}\label{subsec:compare}
+
+That the satellite identification problem is decidable is known; see \S\ref{sec:prelim}. Two general approaches give procedures.
+
+\emph{Roadmaps.} Roadmap algorithms in the sense of Basu, Pollack and Roy decide connectivity questions for semialgebraic sets. The fibre question can be encoded as such a connectivity question. We have not checked the relevant chapters in detail, and we do not compare complexity bounds. The only difference we claim is one of form. A roadmap answers by building a connecting curve inside the semialgebraic set. The certificate of Theorem~A builds no curve and answers by a single comparison of two finite Taylor sums.
+
+\emph{Certified homotopy.} Certified path tracking in the sense of Beltr\'an and Leykin follows a solution path from a known start system and certifies every step. The number of steps is determined adaptively, and the certificate is a posteriori. In our setting the natural path is $s\mapsto\psi_r(s^k)$, and a tracker would have to certify that it does not jump branches near the multiple root $c_0$ of $Q$. That is precisely the delicate point, since $c_0$ need not be a simple root (\S\ref{subsec:q2}).
+
+\emph{The formal difference.} Our procedure outputs its truncation order \emph{a priori*:* $N$ is a function of $q$ alone, computed before any candidate is examined. It needs no marked sample on the child branch, no step-size control, and no nearest-root selection along a path. This is a difference in the shape of the certificate, not in efficiency. In efficiency, Newton-type centre finding, the spider algorithm, and certified homotopy should all be far better in practice. We make no claim of priority for the explicit certificate. We have not found it stated in this form.
+
+\subsection{Examples and planned experiments}\label{subsec:experiments}
+
+\emph{Worked example.} Example~\ref{subsec:q2} runs the procedure for $q=2$:
+\begin{itemize}
+\item step (0) leaves the single candidate $r=-1$;
+\item step (1) gives $Q(c)=(4c-1)(4c+3)^3$ with $D=4$;
+\item in step (5), the exact discrepancy $\lvert A(\sigma)-B_{-1}(\sigma)\rvert=(1-\sigma)(1+\sigma/2)$ is far below $3d$ for any admissible $\sigma$, so the candidate is accepted, as it must be.
+\end{itemize}
+This example is a hand computation, not an experiment.
+
+\emph{Planned experiments (not run).} We intend to implement steps (0)--(5) in exact arithmetic with a ball-arithmetic final comparison, and to run the following.
+\begin{enumerate}
+\item For small $q$, say $q\le 4$ or $5$, tabulate $D$, $L$, $d$, the a priori $\sigma$ and $N$, and the multiplicity of each satellite root in $Q$. The aim is to measure how far the worst-case factor $d^D$ is from the local behaviour.
+\item For each parent centre and each primitive $\zeta$ of small order, run step (5) on every exact-period-$q$ root. Check that exactly one candidate is accepted and that the rest are rejected with discrepancy above $5d$.
+\item Compare the observed discrepancies at the a priori $\sigma$ with those at much smaller $1-\sigma$. This would test empirically whether the transversality sharpening of \S\ref{subsec:sharpen} gives a linear rate in general, as it does for $q=2$.
+\end{enumerate}
+
+We expect two outcomes. Experiment~(2) should simply reproduce the classical labelling, since Theorem~A is a theorem and the experiment only tests the implementation. Experiments~(1) and~(3) should show the a priori $N$ to be unusable already for very small $q$ and the local rate to be much better. Neither expectation has been verified; we report them only as expectations. A table of results belongs in the appendix once the experiments have been run.
