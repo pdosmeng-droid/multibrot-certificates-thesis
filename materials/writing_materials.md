@@ -3,7 +3,7 @@
 ## 写作纪律（必须遵守）
 - 你在写一篇完整中英双语硕士论文，本次只写指定的一段。
 - 数学陈述严格依据下面的精确材料，不得编造量词/常数。
-- 作者署名 GPT、Claude、DiSi Zhu（用户拍板），保留 AI-use/贡献说明。
+- 作者署名 GPT、Gemini、DiSi Zhu（用户拍板），保留 AI-use/贡献说明。
 - 口径：可判定性=已知(S)；显式无路径证书+距离界=N候选，不主张首创；
   用 "We have not found this identity stated in this form... we make no claim of priority..."。
 - Lean 只形式化收尾引理（介值/乘积分离）；乘数映射单叶、卫星唯一性是引用，未形式化。

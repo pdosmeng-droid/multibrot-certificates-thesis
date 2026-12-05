@@ -12,7 +12,7 @@ Applied with s = frontier M this is the Lean form of the paper criterion
 open Filter MeasureTheory Metric Set Topology
 open scoped ENNReal
 
-namespace MultibrotClaudePorosity
+namespace MultibrotGeminiPorosity
 
 theorem null_of_porous {s : Set ℂ} (hs : MeasurableSet s)
     (hpor : ∀ x ∈ s, ∃ η : ℝ≥0∞, 0 < η ∧
@@ -39,7 +39,7 @@ theorem frontier_null_of_porous (M : Set ℂ)
     volume (frontier M) = 0 :=
   null_of_porous isClosed_frontier.measurableSet hpor
 
-end MultibrotClaudePorosity
+end MultibrotGeminiPorosity
 
-#print axioms MultibrotClaudePorosity.null_of_porous
-#print axioms MultibrotClaudePorosity.frontier_null_of_porous
+#print axioms MultibrotGeminiPorosity.null_of_porous
+#print axioms MultibrotGeminiPorosity.frontier_null_of_porous

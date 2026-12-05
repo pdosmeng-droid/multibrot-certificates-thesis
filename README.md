@@ -2,15 +2,15 @@
 
 **中英双语项目仓库 / Bilingual project repository**
 
-> 状态（2026-12-05）：**中英文论文全文完成，并经 Claude 全文终审与修订。**
-> Claude 通道恢复后，对英文稿 9 段、中文稿 6 段逐段终审（合计 106 条问题），已落地全部确定性修订：
+> 状态（2026-12-05）：**中英文论文全文完成，并经 Gemini 全文终审与修订。**
+> Gemini 通道恢复后，对英文稿 9 段、中文稿 6 段逐段终审（合计 106 条问题），已落地全部确定性修订：
 > 常数比值 `2^{5/2}`→`2^{7/2}`、残次公式、未定义引用键、卫星唯一性陈述、英美拼写统一、
 > 诚信边界措辞、AI 署名责任声明、版本号、Unicode 编译配置等；完整审改报告见 `materials/review_*.md`。
 > 主定理形式化由骨架强化为完整判定证书 `MainTheoremCertificate.lean`（判据 + 接受/拒绝边际 +
 > 精确距离转移 + 包络判定，5 项结论），已加入附录 A。全部 7 份 Lean 编译通过、公理干净。
 >
-> Status (2026-12-05): **Both theses complete and fully reviewed by Claude.** After the relay
-> recovered, Claude reviewed the English text in 9 segments and the Chinese in 6 (106 findings total);
+> Status (2026-12-05): **Both theses complete and fully reviewed by Gemini.** After the relay
+> recovered, Gemini reviewed the English text in 9 segments and the Chinese in 6 (106 findings total);
 > all deterministic fixes have been applied. The main theorem was strengthened from a skeleton into a
 > full decision certificate (`MainTheoremCertificate.lean`, 5 conclusions), now listed in Appendix A.
 > All 7 Lean files compile with clean axioms. Review reports: `materials/review_*.md`.
@@ -49,7 +49,7 @@ for Gleason polynomials and accompanying Lean formalizations.
   - `m12_endpoint_cert.lean` — 乘积分离
   - `multibrot_r1_h2_limb_tube.lean` — `groupedLimsup`：limsup 零测分组
   - `multibrot_r1_neutral_window.lean` — `rootWindow`：中性周期根定位
-  - `claude_porosity.lean` — `null_of_porous`：多孔性推出零测
+  - `gemini_porosity.lean` — `null_of_porous`：多孔性推出零测
   - Lean 4.33.1 + Mathlib；`#print axioms` 仅 `propext / Classical.choice / Quot.sound`，
     无 `sorry / axiom / admit / native_decide`。
   - **诚实边界**：证书里的解析前提（乘数映射双全纯、卫星唯一性、根分离、截断误差界）是抽象假设，
@@ -67,7 +67,7 @@ for Gleason polynomials and accompanying Lean formalizations.
 | `en/main.tex` | 英文论文全文（amsart，§1–§8 + 附录）/ full English thesis |
 | `zh/main_zh.tex` | 中文论文全文（ctex，完整对应翻译）/ full Chinese thesis |
 | `lean/` | 7 份已编译验证的 Lean 4 源码（含完整主定理证书）/ 7 verified Lean 4 sources (incl. full main-theorem certificate) |
-| `materials/` | 查重摘录、学术定位与署名意见、写作材料、Claude 全文终审报告 / novelty check, authorship notes, writing materials, Claude full review reports |
+| `materials/` | 查重摘录、学术定位与署名意见、写作材料、Gemini 全文终审报告 / novelty check, authorship notes, writing materials, Gemini full review reports |
 
 ---
 
@@ -78,16 +78,16 @@ for Gleason polynomials and accompanying Lean formalizations.
 - **显式无路径证书与残差–距离界为候选结果**，已做部分文献查重但**未主张优先权**；
   措辞为 "We have not found this identity stated in this form ... we make no claim of priority."
   Levin（Fund. Math. 171, 2002）全文未能获取，是唯一未消除的查重空白。
-- 署名 GPT、Claude、DiSi Zhu 由用户指定；AI 生成内容的作者资格在部分期刊/arXiv 政策下受限，
+- 署名 GPT、Gemini、DiSi Zhu 由用户指定；AI 生成内容的作者资格在部分期刊/arXiv 政策下受限，
   详见 `materials/academic_level_and_authorship.md`。$/$
   The three-way credit was specified by the user; AI authorship is restricted by some venues.
 
 **分工 / Division of labour:** GPT 提出卫星证书与端点变体、推导伴随引理、写 Lean 源码（含主定理骨架），
-并在 Claude 通道故障期间完成论文后续写作；Claude 做新颖性评估、查重、论文结构与写作；
+并在 Gemini 通道故障期间完成论文后续写作；Gemini 做新颖性评估、查重、论文结构与写作；
 DiSi Zhu 主导流程、编译验证、抓取文献、组织仓库。$/$
 *GPT proposed the certificate and endpoint variant, derived the adjoint lemma, wrote the Lean sources
-(including the main-theorem skeleton), and completed the later writing during the Claude relay outage;
-Claude assessed novelty, performed literature comparison, and structured/wrote the thesis;
+(including the main-theorem skeleton), and completed the later writing during the Gemini relay outage;
+Gemini assessed novelty, performed literature comparison, and structured/wrote the thesis;
 DiSi Zhu directed the workflow, compiled and verified Lean, fetched literature, and organized the repository.*
 
 ---

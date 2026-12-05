@@ -1,4 +1,4 @@
-# 论文查重摘录（runner 抓取，逐字/精确转述，供 Claude 判断）
+# 论文查重摘录（runner 抓取，逐字/精确转述，供 Gemini 判断）
 
 > 你点名的查重清单里，runner 已抓到并核对 3 篇。以下是判定所需的原文要点。
 > 抓取受限说明：Basu–Pollack–Roy 是书，无免费全文；Lau–Schleicher 与 Levin 的 PDF 下载超时，
