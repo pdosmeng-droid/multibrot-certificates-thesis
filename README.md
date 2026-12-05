@@ -78,17 +78,18 @@ for Gleason polynomials and accompanying Lean formalizations.
 - **显式无路径证书与残差–距离界为候选结果**，已做部分文献查重但**未主张优先权**；
   措辞为 "We have not found this identity stated in this form ... we make no claim of priority."
   Levin（Fund. Math. 171, 2002）全文未能获取，是唯一未消除的查重空白。
-- 署名 GPT、Gemini、DiSi Zhu 由用户指定；AI 生成内容的作者资格在部分期刊/arXiv 政策下受限，
+- 署名 GPT、Claude、Gemini、DiSi Zhu 由用户指定；AI 生成内容的作者资格在部分期刊/arXiv 政策下受限，
   详见 `materials/academic_level_and_authorship.md`。$/$
-  The three-way credit was specified by the user; AI authorship is restricted by some venues.
+  The four-way credit was specified by the user; AI authorship is restricted by some venues.
 
-**分工 / Division of labour:** GPT 提出卫星证书与端点变体、推导伴随引理、写 Lean 源码（含主定理骨架），
-并在 Gemini 通道故障期间完成论文后续写作；Gemini 做新颖性评估、查重、论文结构与写作；
-DiSi Zhu 主导流程、编译验证、抓取文献、组织仓库。$/$
-*GPT proposed the certificate and endpoint variant, derived the adjoint lemma, wrote the Lean sources
-(including the main-theorem skeleton), and completed the later writing during the Gemini relay outage;
-Gemini assessed novelty, performed literature comparison, and structured/wrote the thesis;
-DiSi Zhu directed the workflow, compiled and verified Lean, fetched literature, and organized the repository.*
+**署名与分工 / Authorship and division of labour:**
+
+| 署名方 / Party | 角色 / Role | 具体贡献 / Specific contributions |
+|---|---|---|
+| **DiSi Zhu** | 作者、项目负责人（唯一承担责任的人类作者）/ Author and principal investigator (the sole accountable human author) | 发起并主持项目，确定分工与署名；通过自动化运行程序执行 Lean 编译与文献检索；对最终内容（全部数学论断、引证准确性、新颖性评估）负全责。/ Initiated and directed the project, fixed the division of labour and authorship, operated compilation and literature retrieval via an automated runner, and takes full responsibility for the final content (all mathematical claims, citation accuracy, novelty assessments). |
+| **GPT** | 数学研究与论文撰写 / Mathematical research and paper authoring | 提出卫星证书（定理 A）及其端点变体，推导伴随引理与留数–距离界（定理 B），编写 Lean 4 源码（含主定理完整判定证书）；在 Gemini 通道故障期间完成论文后续写作。主要模型 `gpt-6.2-astra`（`xhigh`）。/ Proposed the satellite certificate (Theorem A) and its endpoint variant, derived the adjoint lemma and the residue–distance bound (Theorem B), wrote the Lean 4 sources (including the full main-theorem decision certificate), and completed later writing during the Gemini relay outage. Primary model `gpt-6.2-astra` (`xhigh`). |
+| **Claude** | 独立专家终审 / Independent expert final review | 以复动力方向专家、研究生毕业论文答辩标准，对论文核心数学结果及研究档案作分块终审、全文终审与全仓库终审定稿（共 44 条意见，含数学严谨性、诚信边界与体例），对 GPT/Gemini 的抗辩作裁决；意见由 GPT 逐条改善落地。主要模型 `claude-opus-5-5-thinking`（`xhigh`）。/ As a complex-dynamics expert at a graduate-thesis defense standard, performed block-wise, full-text and whole-repository final reviews of the core results (44 findings on rigor, integrity and style), adjudicated GPT/Gemini contests, with all fixes implemented by GPT. Primary model `claude-opus-5-5-thinking` (`xhigh`). |
+| **Gemini** | 独立复核、新颖性评估与写作 / Independent verification, novelty assessment and writing | 对照文献评估新颖性、查重、界定论断范围、纠正前后稿不一致，起草论文正文，并对英文稿 9 段、中文稿 6 段作全文终审修订（合计 106 条）。主要模型 `gemini-4-neon` / `gemini-3.1-pro-preview` / `gemini-4-hydrogen`（Max / `xhigh`）。/ Assessed novelty against the literature, checked overlap, scoped the claims, corrected cross-draft inconsistencies, drafted the thesis text, and ran a full-text final review (9 English + 6 Chinese segments, 106 findings). Primary models `gemini-4-neon` / `gemini-3.1-pro-preview` / `gemini-4-hydrogen` (Max / `xhigh`). |
 
 ---
 
